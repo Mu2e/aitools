@@ -125,6 +125,41 @@ journalctl --user -u hep-genesis-web -n 20 -o cat
   commands. `install-unit.sh` refuses an `.env` that sets `HEP_CODING`.
 - **Restarting it does not touch the automations**, and the other way round.
 
+#### Behind the site's proxy
+
+The experiment's web server can serve the UI under a path of its own host,
+behind the site login: `https://mu2e-exp.fnal.gov/ai/chat/` forwarded to
+port 8200 of this machine. Register the web unit with the proxy's address
+and the public address:
+
+```bash
+$I/current/systemd/install-unit.sh --data-dir $D --env-file $D/.env --web-port 8200 --web-no-token \
+    --web-host 0.0.0.0 --web-allow <address of the proxy> \
+    --web-base-path /ai/chat --web-public-origin https://mu2e-exp.fnal.gov
+systemctl --user restart hep-genesis-web
+journalctl --user -u hep-genesis-web -n 20 -o cat     # a "proxy: served under /ai/chat at ..." line
+```
+
+- **`--web-host` with `--web-allow`**: the server listens on the network
+  and lets in the proxy only. The machine itself is always let in, so the
+  ssh tunnel above keeps working (`http://localhost:8200/`).
+- **`--web-base-path`**: the path the proxy serves it under. The proxy may
+  take the path off or leave it on; both work.
+- **`--web-public-origin`**: the address users open. Without it, a proxy
+  that does not pass the host name on gives a page that loads and then
+  refuses every action; the page says so in a red message.
+- **`--web-no-token` here means the site login is the only login.** Everyone
+  who passes it acts as the service account in the UI. All users see all
+  chats.
+- The connection between the proxy and this port is plain http.
+
+With the UI under `mu2e-exp.fnal.gov`, other pages on that host can start
+a chat with a question and their own data: see
+[START-A-CHAT.md](START-A-CHAT.md).
+
+Optional, in the `.env`: `HEP_AUTO_REPORT=research` builds the PDF session
+report after research runs only, not after every quick answer.
+
 ## Usage logging
 
 Every chat's usage (model, model calls, tokens, tool names; no user, no
