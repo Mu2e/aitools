@@ -47,7 +47,13 @@ prepare() {
 switch() {
   [[ -x $HG_BASE/hg/current/bin/hep-genesis-web ]] || die "no install at $HG_BASE/hg: run prepare first"
   [[ -f $NEW_LAUNCHER ]] || die "no $NEW_LAUNCHER in the install"
+  # Once only: a second switch would back up the switched files, and a
+  # rollback would then "restore" those. Upgrades are install.sh and a restart.
+  if cmp -s "$HERE/start.sh" "$HG_BASE/start.sh" || grep -qF "$NEW_LAUNCHER" "$HG_BASE/data/servers.json"; then
+    die "switched already (start.sh or servers.json is the new one); to upgrade, run install.sh and restart"
+  fi
   say "backups: *.bak-cutover-$STAMP"
+  echo "$STAMP" > "$HG_BASE/.cutover-stamp"      # what rollback restores
   cp -p "$HG_BASE/start.sh" "$HG_BASE/start.sh.bak-cutover-$STAMP"
   cp -p "$HG_BASE/data/servers.json" "$HG_BASE/data/servers.json.bak-cutover-$STAMP"
   [[ -f $SKILL_COPY && ! -L $SKILL_COPY ]] && cp -p "$SKILL_COPY" "$SKILL_COPY.bak-cutover-$STAMP"
@@ -85,13 +91,14 @@ PY
   say "(to undo: bash $0 rollback, then restart)"
 }
 
-latest() { ls -1t "$1".bak-cutover-* 2>/dev/null | head -1; }
-
 rollback() {
-  local f b
+  local f b stamp
+  [[ -f $HG_BASE/.cutover-stamp ]] || die "no $HG_BASE/.cutover-stamp: switch has not run"
+  stamp=$(cat "$HG_BASE/.cutover-stamp")
+  say "restoring the backups of the switch at $stamp"
   for f in "$HG_BASE/start.sh" "$HG_BASE/data/servers.json" "$SKILL_COPY"; do
-    b=$(latest "$f")
-    if [[ -n $b ]]; then
+    b="$f.bak-cutover-$stamp"
+    if [[ -f $b ]]; then
       say "restoring $f from ${b##*/}"
       if [[ -L $f ]]; then rm -f "$f"; fi   # a skill link into the release: never write through it
       cp -p "$b" "$f"

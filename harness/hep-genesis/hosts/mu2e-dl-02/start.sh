@@ -13,6 +13,14 @@
 #   hg/     the install (releases/, current)      data/   projects, chats, .env, servers.json
 #   nvm/    node, for building the web UI         aitools/  the harness, a git checkout
 HG_BASE=${HG_BASE:-/data/archi/hep-genesis}
+for arg in "$@"; do
+  if [[ $arg == --update ]]; then   # the old start.sh's flag: upgrading is a separate step now
+    echo "start.sh no longer updates. To upgrade: git -C $HG_BASE/aitools pull (or push to it), then" >&2
+    echo "  NVM_DIR=$HG_BASE/nvm UV_CACHE_DIR=$HG_BASE/hg/uv-cache bash $HG_BASE/aitools/harness/hep-genesis/install.sh $HG_BASE/hg" >&2
+    echo "and run $0 again." >&2
+    exit 2
+  fi
+done
 source ~/ots_ops/setup_ots.sh shift >/dev/null     # the OTS environment, for the live daq tools
 export PYTHONPATH=                                  # drop spack's Python
 export HEP_GENESIS_ROOT=$HG_BASE/hg

@@ -23,9 +23,10 @@ $MU2E_SKILL_SOURCES (colon-separated folders) come before those of the
 file. A source that does not exist is skipped.
 
 What is in DEST already is respected: a real folder or file of a skill's
-name is the user's own and is left alone (it wins); only what an earlier run
-put there (recorded in DEST/.mu2e-skills) is replaced or, when its skill is
-gone or excluded now, removed. Prints one line: how many skills, from where.
+name is the user's own and is left alone (it wins), also one put in place of
+a link an earlier run made; only what an earlier run put there (recorded in
+DEST/.mu2e-skills, and still a link unless --copy) is replaced or, when its
+skill is gone or excluded now, removed. Prints one line: how many skills, from where.
 """
 
 from __future__ import annotations
@@ -125,20 +126,26 @@ def main(argv: list[str]) -> int:
     def target_of(name: str) -> Path:
         return dest / (name + ".md" if flat else name)
 
+    def put_here_by_us(target: Path, name: str) -> bool:
+        # A name in the record that is still what a run made: a link (or,
+        # with --copy, the copy). A real file or folder in a link's place is
+        # the user's own now, whatever the record says.
+        return name in ours and (copy or target.is_symlink())
+
     # What an earlier run put here and is not wanted any more, in either
     # layout: a run with --flat replaces the folder links of one without.
     for name in sorted(ours):
         for target in (dest / name, dest / (name + ".md")):
             if name in skills and target == target_of(name):
                 continue
-            if target.is_symlink() or target.exists():
+            if (target.is_symlink() or target.exists()) and put_here_by_us(target, name):
                 remove(target)
                 if verbose:
                     print(f"  removed {target.name}")
     placed, own = [], []
     for name, src in skills.items():
         target = target_of(name)
-        if (target.exists() or target.is_symlink()) and name not in ours:
+        if (target.exists() or target.is_symlink()) and not put_here_by_us(target, name):
             own.append(name)          # the user's own (folder, file or link) of that name: it wins
             continue
         if target.is_symlink() or target.exists():
