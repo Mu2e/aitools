@@ -6,9 +6,8 @@ validation alarms come back night after night with the same values (the
 band of 2.53-2.69), and each episode gets the same full investigation again.
 
 `dqm-desk` keeps one chat per alarm instead: the same algo, config, subject
-and sid. It uses hep-genesis campaign mode (the `desk` workflow), so it needs
-a hep-genesis newer than this harness's pin (`hep-genesis.pin`); until the
-pin moves, run it from a hep-genesis checkout of the `mu2e` branch.
+and sid. It uses hep-genesis campaign mode (the `desk` workflow). The chats follow
+the skill `dqm-alarm-investigation` (aitools `skills/`), as `dqm-alarm` does.
 
 | the episode is ... | what happens |
 |---|---|
