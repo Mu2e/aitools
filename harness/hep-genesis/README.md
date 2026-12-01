@@ -177,6 +177,13 @@ checkout's code: backend edits count at the next start, the web UI after
 `scripts/build_mu2e_web.sh` in the checkout. The same command without
 `--src` goes back to the pinned release.
 
+## Machines
+
+`hosts/<machine>/` keeps what one machine runs beyond this folder:
+`hosts/mu2e-dl-02/start.sh` starts the shift web UI on mu2e-dl-02 (with the
+live `daq`/`dcs` servers), and `cutover.sh` moved it there from its own
+checkout of hep-genesis-agent.
+
 ## For maintainers
 
 The pinned commit, installing for a service account, the `mu2eai`
