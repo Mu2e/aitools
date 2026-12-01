@@ -151,6 +151,12 @@ journalctl --user -u hep-genesis-web -n 20 -o cat     # a "proxy: served under /
 - **`--web-no-token` here means the site login is the only login.** Everyone
   who passes it acts as the service account in the UI. All users see all
   chats.
+- **Set an administrator password** in the `.env`, so that not everyone can
+  change the server: `HEP_WEB_ADMIN_PASSWORD=<at least 8 characters>`. Users
+  then have chats, projects and the model of their own chat; models, MCP
+  servers, automations and settings need the login under Settings. Without
+  it every user can add an MCP server, which starts a command as the
+  service account.
 - The connection between the proxy and this port is plain http.
 
 With the UI under `mu2e-exp.fnal.gov`, other pages on that host can start
