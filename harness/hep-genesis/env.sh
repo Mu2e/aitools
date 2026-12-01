@@ -71,5 +71,16 @@ else
     echo "hep-genesis is not installed at $HEP_GENESIS_ROOT: run  . $hg_env_dir/setup.sh" >&2
     hg_status=1
 fi
+
+# The Mu2e skills of the release (and your own, in /exp/mu2e/app/users/$USER/skills,
+# which win) into the workspace, where hep-genesis reads them as skills/<name>.md.
+# Quick, and a no-op when the links are right. A failure costs the skills, not
+# the shell: one line, and the reason in the data folder.
+if [ "$hg_status" = 0 ] && [ -f "$hg_release/harness/shared/link-skills.py" ]; then
+    ( umask 077 && mkdir -p "$HEP_WORKSPACE_DIR/skills" ) 2>/dev/null   # the data folder is private
+    "$hg_release/venv/bin/python" "$hg_release/harness/shared/link-skills.py" "$HEP_WORKSPACE_DIR/skills" --flat \
+        >/dev/null 2>"$HG_DATA_DIR/link-skills.err" \
+        || echo "hep-genesis: skills not linked (see $HG_DATA_DIR/link-skills.err)" >&2
+fi
 unset hg_env_dir hg_release
 return $hg_status 2>/dev/null || true
