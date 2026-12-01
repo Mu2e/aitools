@@ -1,0 +1,25 @@
+{
+  "every_s": 300,
+  "check": {
+    "server": "dqm",
+    "tool": "list_alarms",
+    "args": {
+      "open_only": true,
+      "limit": 100
+    }
+  },
+  "trigger": {
+    "type": "list",
+    "path": "results",
+    "id": "aid",
+    "changes": [
+      "level"
+    ],
+    "label": "DQM alarm",
+    "show": [
+      "source",
+      "subject",
+      "level"
+    ]
+  }
+}
