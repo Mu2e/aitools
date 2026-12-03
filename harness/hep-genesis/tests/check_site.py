@@ -34,25 +34,26 @@ check("{{" not in full and "{{" not in plain, "context has an unfilled {{...}}")
 
 autos = HERE / "automations"
 for path in sorted(autos.glob("*/*.json")):
-    if path.name == "dqm-desk.json":
+    if path.name.endswith(".desk.json"):
         continue
     try:
         watch.load_spec(path)
     except BaseException as exc:  # load_spec stops with SystemExit
         problems.append(f"{path.relative_to(HERE)}: {exc}")
 
-spec = json.loads((autos / "dqm-desk" / "dqm-desk.json").read_text())
-try:
-    desk.check_spec(spec)
-except ValueError as exc:
-    problems.append(f"dqm-desk.json: {exc}")
+for path in sorted(autos.glob("*/*.desk.json")):
+    check(path.with_name(path.name.replace(".desk.json", ".json")).is_file(), f"{path.name} has no watch template beside it")
+    try:
+        desk.check_spec(json.loads(path.read_text()))
+    except ValueError as exc:
+        problems.append(f"{path.relative_to(HERE)}: {exc}")
+spec = json.loads((autos / "dqm-alarm" / "dqm-alarms.desk.json").read_text())
 
 event = {"title": "trk limits", "level": "alarm",
          "detail": {"item": {"aid": 20, "sid": 5}, "changed": {"level": [2, 3]}, "previous": {"level": 2},
                     "episodes": [18, 20], "thread": "dqm-limits-x"}}
-alarm = json.loads((autos / "dqm-alarm" / "dqm-alarms.json").read_text())["action"]["prompt"]
-for name, prompt in (("dqm-alarms prompt", alarm), ("dqm-desk prompt_new", spec["prompt_new"]),
-                     ("dqm-desk prompt_changed", spec["prompt_changed"])):
+for name, prompt in (("dqm-alarms prompt_new", spec["prompt_new"]),
+                     ("dqm-alarms prompt_changed", spec["prompt_changed"])):
     check("dqm-alarm-investigation" in prompt, f"{name} does not name the skill dqm-alarm-investigation")
     try:
         watch.fill_prompt(prompt, event, "dqm", time.time())
