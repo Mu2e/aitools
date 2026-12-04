@@ -16,7 +16,6 @@ HERE = Path(__file__).resolve().parent.parent
 os.environ["HEP_CONTEXT_FILE"] = str(HERE / "site" / "context.md")
 
 from hep_genesis.agent import watch, workspace  # noqa: E402
-from hep_genesis.agent.campaign import desk  # noqa: E402
 
 problems = []
 
@@ -34,25 +33,14 @@ check("{{" not in full and "{{" not in plain, "context has an unfilled {{...}}")
 
 autos = HERE / "automations"
 for path in sorted(autos.glob("*/*.json")):
-    if path.name == "dqm-desk.json":
-        continue
     try:
         watch.load_spec(path)
     except BaseException as exc:  # load_spec stops with SystemExit
         problems.append(f"{path.relative_to(HERE)}: {exc}")
 
-spec = json.loads((autos / "dqm-desk" / "dqm-desk.json").read_text())
-try:
-    desk.check_spec(spec)
-except ValueError as exc:
-    problems.append(f"dqm-desk.json: {exc}")
-
-event = {"title": "trk limits", "level": "alarm",
-         "detail": {"item": {"aid": 20, "sid": 5}, "changed": {"level": [2, 3]}, "previous": {"level": 2},
-                    "episodes": [18, 20], "thread": "dqm-limits-x"}}
+event = {"title": "trk limits", "level": "alarm", "detail": {"item": {"aid": 20, "sid": 5}}}
 alarm = json.loads((autos / "dqm-alarm" / "dqm-alarms.json").read_text())["action"]["prompt"]
-for name, prompt in (("dqm-alarms prompt", alarm), ("dqm-desk prompt_new", spec["prompt_new"]),
-                     ("dqm-desk prompt_changed", spec["prompt_changed"])):
+for name, prompt in (("dqm-alarms prompt", alarm),):
     check("dqm-alarm-investigation" in prompt, f"{name} does not name the skill dqm-alarm-investigation")
     try:
         watch.fill_prompt(prompt, event, "dqm", time.time())
