@@ -65,7 +65,7 @@
       "minutes": 20,
       "tool_calls": 40
     },
-    "coding": true,
+    "coding": false,
     "max_per_hour": 6
   }
 }
