@@ -99,6 +99,18 @@ Then add it under **Servers → Add server** (name `mu2e-analysis`, transport
 
 **Connect** on its row lists its tools, or says why it could not start.
 
+## Skills
+
+hep-genesis gets the same Mu2e skills as Claude Code and goose: the folders
+of aitools `skills/` (less the pull-request ones `harness/shared/skills.conf`
+excludes), among them `dqm-alarm-investigation`, which the DQM alarm
+automation follows. Each release carries
+a read-only copy; every `. env.sh` (and the service units, before they start)
+links them into your workspace as `skills/<name>.md`. Your own skills, in
+`/exp/mu2e/app/users/$USER/skills/<name>/SKILL.md`, come first, and a file
+you put in the workspace's `skills/` yourself is never replaced. To change a
+Mu2e skill, change it in aitools.
+
 ## Automations
 
 An automation checks something on a schedule and starts a chat when a
