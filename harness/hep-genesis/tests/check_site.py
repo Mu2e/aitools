@@ -8,6 +8,7 @@ Python that has hep-genesis installed:
 
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -30,6 +31,21 @@ check("Live DAQ" in full and "Slow controls" in full, "context with daq/dcs conn
 plain = workspace.deployment_context({"kb", "dqm"})
 check("Live DAQ" not in plain and "Slow controls" not in plain, "context without daq/dcs still has their sections")
 check("{{" not in full and "{{" not in plain, "context has an unfilled {{...}}")
+
+# Moved from hep-genesis's offline check with scripts/mu2e.context.md.
+kb_only = workspace.deployment_context({"kb"})
+check("kb_get_image" in kb_only and "list_alarms" not in kb_only and "ecl_search_entries" not in kb_only,
+      "context with kb only still has DQM/runs/ECL sections")
+# Search ranks by wording, not age: the kb section says how to find and prefer current documents.
+check(re.search(r'"range": \{"update_time": \{"gte": "20\d\d-\d\d-01"\}', kb_only) is not None
+      and "REVISED_CONTENT" in kb_only, "kb section lacks the recently-revised search filter")
+check("update_time" not in workspace.deployment_context({"dqm"}), "document-date rules without kb")
+kb_note = workspace.tool_notes({"kb"}).get("kb_search", "")
+check(time.strftime("%Y-%m-%d") in kb_note and re.search(r'"update_time": \{"gte": "20\d\d-\d\d-01"\}', kb_note) is not None
+      and "{{" not in kb_note and kb_note[:60] not in kb_only and workspace.tool_notes({"dqm"}) == {},
+      "kb_search results are not followed by a dated reminder to check document dates")
+check(all(t in full for t in ("list_alarms", "get_run", "ecl_search_entries", "discover_datasets"))
+      and "[kb]" not in full and "<!--" not in full, "all servers: a section is missing, or tags/comments are left")
 
 autos = HERE / "automations"
 for path in sorted(autos.glob("*/*.json")):
