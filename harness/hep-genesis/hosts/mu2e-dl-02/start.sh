@@ -7,19 +7,16 @@
 #
 # Upgrading: update the aitools checkout (/data/archi/hep-genesis/aitools),
 # run its harness/hep-genesis/install.sh /data/archi/hep-genesis/hg (with
-# NVM_DIR and UV_CACHE_DIR as below), then restart this. Until the pin
-# reaches it, give --ref DL02_REF: the pin is what mu2eaigpvm01 runs (3c8c5e5),
-# older than the hep-genesis this machine needs (the DAQ watchdog's dedup).
+# NVM_DIR and UV_CACHE_DIR as below), then restart this.
 #
 # Everything lives under /data/archi/hep-genesis (no /exp on this machine):
 #   hg/     the install (releases/, current)      data/   projects, chats, .env, servers.json
 #   nvm/    node, for building the web UI         aitools/  the harness, a git checkout
 HG_BASE=${HG_BASE:-/data/archi/hep-genesis}
-DL02_REF=66103143b2d23b924644e3e944d26529d3263dd6   # hep-genesis leoliu; drop --ref once hep-genesis.pin is this or newer
 for arg in "$@"; do
   if [[ $arg == --update ]]; then   # the old start.sh's flag: upgrading is a separate step now
     echo "start.sh no longer updates. To upgrade: git -C $HG_BASE/aitools pull (or push to it), then" >&2
-    echo "  NVM_DIR=$HG_BASE/nvm UV_CACHE_DIR=$HG_BASE/hg/uv-cache bash $HG_BASE/aitools/harness/hep-genesis/install.sh $HG_BASE/hg --ref $DL02_REF" >&2
+    echo "  NVM_DIR=$HG_BASE/nvm UV_CACHE_DIR=$HG_BASE/hg/uv-cache bash $HG_BASE/aitools/harness/hep-genesis/install.sh $HG_BASE/hg" >&2
     echo "and run $0 again." >&2
     exit 2
   fi

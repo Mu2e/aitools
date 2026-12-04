@@ -4,9 +4,6 @@ DQM prompts (which point at the dqm-alarm-investigation skill). Run with a
 Python that has hep-genesis installed:
 
     <hep-genesis python> harness/hep-genesis/tests/check_site.py
-
-Needs hep-genesis 6610314 (branch leoliu) or later, newer than the pin
-(3c8c5e5, what mu2eaigpvm01 runs): on the pinned commit it fails.
 """
 
 import json
