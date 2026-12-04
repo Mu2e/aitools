@@ -9,6 +9,9 @@ wrapper by path with hep-genesis's interpreter and points it at a fixture
 tree shaped like mu2e-dl-02's ``~/.daqpy/watchdog``.
 
     <hep-genesis python> harness/hep-genesis/tests/check_daq_watchdog.py
+
+Needs hep-genesis 6610314 (branch leoliu) or later, newer than the pin
+(3c8c5e5, what mu2eaigpvm01 runs): on the pinned commit it fails.
 """
 
 from __future__ import annotations

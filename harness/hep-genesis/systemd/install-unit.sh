@@ -40,6 +40,19 @@
 #                       log in to this machine then acts as this account in
 #                       the UI (chats, automations, servers, model keys).
 #                       Without it, the link with the token is in the journal.
+#   Behind the site's proxy (https://host/ai/chat/ forwarded to this port),
+#   all with --web-port:
+#   --web-host <addr>   Also listen on this address (repeatable; 0.0.0.0 is
+#                       every IPv4 interface). Needs --web-allow.
+#   --web-allow <net>   Let in clients from this address or network only
+#                       (repeatable): the proxy's address. The machine itself
+#                       is always let in, so the ssh tunnel keeps working.
+#   --web-base-path <p> The path the proxy serves the UI under, e.g. /ai/chat.
+#   --web-public-origin <url>
+#                       The address users open, e.g. https://mu2e-exp.fnal.gov
+#                       (repeatable). Needed when the proxy does not pass the
+#                       host name on: without it the page loads and every
+#                       action in it is refused.
 #   --dry-run           Print the unit and exit.
 #
 # Once per account, or the services stop at logout:  loginctl enable-linger
@@ -53,7 +66,7 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 usage() { sed -n '2,/^$/s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2; exit 2; }
 
-data="" env_file="" home="" root="" dry=0 web_port="" web_args=""
+data="" env_file="" home="" root="" dry=0 web_port="" web_args="" web_opts=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --data-dir) data="${2:?}"; shift 2 ;;
@@ -61,7 +74,11 @@ while [[ $# -gt 0 ]]; do
     --home) home="${2:?}"; shift 2 ;;
     --deploy-root) root="${2:?}"; shift 2 ;;
     --web-port) web_port="${2:?}"; shift 2 ;;
-    --web-no-token) web_args="--no-token"; shift ;;
+    --web-no-token) web_args+=" --no-token"; web_opts=1; shift ;;
+    --web-host|--web-allow|--web-base-path|--web-public-origin)
+      # They end up on the unit's ExecStart line: plain address characters only.
+      [[ "${2:-}" =~ ^[A-Za-z0-9._:/~,-]+$ ]] || { echo "ERROR: $1 takes an address or path (got '${2:-}')" >&2; exit 2; }
+      web_args+=" --${1#--web-} $2"; web_opts=1; shift 2 ;;
     --dry-run) dry=1; shift ;;
     *) usage ;;
   esac
@@ -69,7 +86,8 @@ done
 [[ -n "$data" && -n "$env_file" ]] || usage
 [[ "$data" == /* && "$env_file" == /* ]] || { echo "ERROR: --data-dir and --env-file must be absolute" >&2; exit 2; }
 [[ -z "$web_port" || "$web_port" =~ ^[0-9]+$ ]] || { echo "ERROR: --web-port takes a number" >&2; exit 2; }
-[[ -z "$web_args" || -n "$web_port" ]] || { echo "ERROR: --web-no-token needs --web-port" >&2; exit 2; }
+[[ "$web_opts" == 0 || -n "$web_port" ]] || { echo "ERROR: the --web-... options need --web-port" >&2; exit 2; }
+web_args="${web_args# }"
 home="${home:-$data/home}"
 # <deploy-root>/releases/<commit>/systemd/install-unit.sh
 root="${root:-$(cd "$here/../../.." && pwd -P)}"
