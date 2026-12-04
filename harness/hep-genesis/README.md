@@ -118,7 +118,7 @@ condition is met. Two templates come with the harness:
 
 | Template | Checks | Fires | Starts |
 |---|---|---|---|
-| `dqm-alarm/dqm-alarms.json` | `dqm.list_alarms` (open), every 5 min | a new alarm, or a change of an alarm's level | a quick chat that investigates it with dqm, runs, ecl, kb: the episode's causes, whether the same alarm fired before and how that ended, the metrics against their limits, the runs and logbook around its onset. It answers in four sections (Summary, Likely cause, Evidence, Confidence) with links into the DQM app. At most 10 chats an hour (DQM alarms come as one daily batch); an alarm beyond that gets no chat, which the automation's events say |
+| `dqm-alarm/dqm-alarms.json` | `dqm.list_alarms` (open), every 5 min | a new alarm, or a change of an alarm's level | a quick chat that investigates it with dqm, runs, ecl, kb: the episode's causes, whether the same alarm fired before and how that ended, the metrics against their limits, the runs and logbook around its onset. It answers in four sections (Summary, Likely cause, Evidence, Confidence) with links into the DQM app. At most 10 chats an hour (DQM alarms come as one daily batch); an alarm beyond that gets no chat, which the automation's events say. Where a coding container is set (mu2e-dl-02) it may also run code on the data it fetched |
 | `docdb-digest/docdb-daily.json` | the clock | every day at 08:00 | a quick chat that writes a digest of the last day's DocDB documents (kb) |
 
 Add one to your own data folder with
@@ -153,8 +153,12 @@ The DQM template without its prompt:
   | `change` | anything in the result differs from the check before | `path` |
 
 - **`action`**: the chat it starts: the `prompt`, the MCP `servers` the chat
-  may use, its `budget`, and optionally `project`, `mode`, `endpoint`/`model`
-  and `max_per_hour` (4).
+  may use, its `budget`, and optionally `project`, `mode`, `endpoint`/`model`,
+  `max_per_hour` (4) and `coding`. A chat with `servers` gets no coding
+  tasks unless `"coding": true`, and then only on a host with a coding
+  container (`HEP_CODER_CONTAINER`); elsewhere it runs without coding. The
+  container shares the host's network: the code can reach what the host
+  can.
 
 For more than one, `checks` (named) and `triggers` (a list) take the place of
 `check` and `trigger`; each trigger then names its check and may have its own

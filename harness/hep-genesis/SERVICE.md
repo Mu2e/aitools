@@ -56,8 +56,10 @@ deploy key on the repository, as that account's ssh key.
 An automation is a file, `<project>/watches/<name>.json` in the data folder:
 what to check, when it fires, and the chat it then starts (prompt, project,
 model, which MCP servers the chat may use). The templates here limit their
-chats to read-only servers; a chat started by the service never gets coding
-tasks.
+chats to read-only servers. The DQM and DAQ templates ask for coding
+(`"coding": true`), which a chat gets only on a host with a coding container
+(`HEP_CODER_CONTAINER`, set on mu2e-dl-02). The service sets none, so its
+chats run without coding, and the automation's events say so.
 
 ```bash
 I=/exp/mu2e/app/users/mu2eai/hep-genesis          # the install

@@ -62,9 +62,10 @@
       "kb"
     ],
     "budget": {
-      "minutes": 10,
+      "minutes": 20,
       "tool_calls": 40
     },
+    "coding": true,
     "max_per_hour": 6
   }
 }
