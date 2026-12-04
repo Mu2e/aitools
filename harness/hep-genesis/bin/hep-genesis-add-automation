@@ -10,19 +10,13 @@
 # already in the project is left alone (pass --force to replace it). It is
 # not started: use the web UI's Automations panel, or, where the service runs
 # them all, `systemctl --user restart hep-genesis-automations`.
-#
-# A template with a desk spec beside it (<name>.desk.json, e.g. dqm-alarm)
-# is a desk: one ongoing chat per item it reports (hep-genesis campaign
-# mode, workflow `desk`). Installing it creates the desk run, asleep, and
-# the watch whose action wakes that run. --force makes a new desk; the old
-# run is then no longer woken, and its chats stay in the project.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 templates="$(dirname "$here")/automations"
 force=0
 [[ "${1:-}" == "--force" ]] && { force=1; shift; }
 if [[ "${1:-}" == "--list" ]]; then
-  ( cd "$templates" && ls -1 */*.json | grep -v '\.desk\.json$' )
+  ( cd "$templates" && ls -1 */*.json )
   exit 0
 fi
 template="${1:?usage: hep-genesis-add-automation [--force] <template.json> [project]   (or --list)}"
@@ -31,7 +25,7 @@ template="${1:?usage: hep-genesis-add-automation [--force] <template.json> [proj
 project="${2:-$(basename "$(cd "$(dirname "$template")" && pwd -P)")}"
 : "${HEP_PROJECTS_DIR:?HEP_PROJECTS_DIR is not set: source env.sh of the harness first}"
 exec "$here/../venv/bin/python" - "$template" "$project" "$force" <<'PY'
-import json, shutil, subprocess, sys
+import shutil, sys
 from pathlib import Path
 
 from hep_genesis import projects
@@ -39,29 +33,13 @@ from hep_genesis.agent import watch
 
 template, name, force = Path(sys.argv[1]), sys.argv[2], sys.argv[3] == "1"
 watch.load_spec(template)  # a bad template stops here, with its reason
-desk = template.with_name(template.stem + ".desk.json")
 meta = projects.get_project(name) or projects.get_project(projects.slugify(name)) or projects.create_project(name)
-pdir = projects.project_dir(meta)
-dest = pdir / "watches" / template.name
+dest = projects.project_dir(meta) / "watches" / template.name
 dest.parent.mkdir(parents=True, exist_ok=True)
 if dest.exists() and not force:
     print(f"{dest} exists already: left as it is (--force replaces it)")
-elif not desk.is_file():
+else:
     shutil.copyfile(template, dest)
     print(f"installed {dest}")
-else:
-    old = None
-    if dest.exists():
-        try:
-            old = (json.loads(dest.read_text()).get("action") or {}).get("wake")
-        except (OSError, ValueError, AttributeError):
-            pass
-        dest.unlink()
-    r = subprocess.run([sys.executable, "-m", "hep_genesis.agent.campaign", "new", str(pdir), str(desk),
-                        "--workflow", "desk", "--watch", str(template)])
-    if r.returncode:
-        sys.exit(r.returncode)
-    if old:
-        print(f"run {old} is no longer woken (its chats stay in the project)")
 print(f"automation id: {meta['slug']}/{dest.stem}   (by hand: hep-genesis-watch {meta['slug']}__{dest.stem} --once)")
 PY

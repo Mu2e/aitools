@@ -118,15 +118,12 @@ condition is met. Two templates come with the harness:
 
 | Template | Checks | Fires | Starts |
 |---|---|---|---|
-| `dqm-alarm/dqm-alarms.json` | `dqm.list_alarms` (open), every 5 min | a new alarm, or a change of an alarm's level | a turn in the alarm's own chat (one per algo, config, subject and sid), which investigates it with dqm, runs, ecl, kb: the episode's causes, whether the same alarm fired before and how that ended, the metrics against their limits, the runs and logbook around its onset. A return with the same level and note is only counted; a changed one is a follow-up in that chat. It answers in four sections (Summary, Likely cause, Evidence, Confidence) with links into the DQM app. See [its README](automations/dqm-alarm/README.md) |
+| `dqm-alarm/dqm-alarms.json` | `dqm.list_alarms` (open), every 5 min | a new alarm, or a change of an alarm's level | a quick chat that investigates it with dqm, runs, ecl, kb: the episode's causes, whether the same alarm fired before and how that ended, the metrics against their limits, the runs and logbook around its onset. It answers in four sections (Summary, Likely cause, Evidence, Confidence) with links into the DQM app. At most 10 chats an hour (DQM alarms come as one daily batch); an alarm beyond that gets no chat, which the automation's events say |
 | `docdb-digest/docdb-daily.json` | the clock | every day at 08:00 | a quick chat that writes a digest of the last day's DocDB documents (kb) |
 
 Add one to your own data folder with
 `hep-genesis-add-automation <project>/<name>.json`, then start it in the web
-UI under Automations, where its prompt and settings can be edited. The DQM
-one is a *desk* (hep-genesis campaign mode): installing it also creates the
-run that keeps its chats, and its prompts are in that run
-(`dqm-alarms.desk.json`), not in the automation.
+UI under Automations, where its prompt and settings can be edited.
 
 ### What an automation file says
 
