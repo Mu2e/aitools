@@ -69,6 +69,29 @@ class LinkSkills(unittest.TestCase):
         self.assertFalse((self.dest / "alpha").exists() or (self.dest / "alpha").is_symlink())
         self.assertTrue((self.dest / "alpha.md").is_symlink())
 
+    def test_flat_keeps_user_replacement_of_linked_skill(self):
+        self.run_it("--flat")
+        (self.dest / "alpha.md").unlink()
+        (self.dest / "alpha.md").write_text("my edit\n")
+        self.run_it("--flat")
+        self.assertFalse((self.dest / "alpha.md").is_symlink())
+        self.assertEqual((self.dest / "alpha.md").read_text(), "my edit\n")
+
+    def test_flat_keeps_real_folder_of_a_linked_name(self):
+        self.run_it()
+        (self.dest / "alpha").unlink()
+        (self.dest / "alpha").mkdir()
+        (self.dest / "alpha" / "notes.txt").write_text("keep\n")
+        self.run_it("--flat")
+        self.assertEqual((self.dest / "alpha" / "notes.txt").read_text(), "keep\n")
+
+    def test_flat_keeps_real_md_after_non_flat_run(self):
+        self.run_it()
+        (self.dest / "alpha.md").write_text("mine\n")
+        self.run_it("--flat")
+        self.assertFalse((self.dest / "alpha.md").is_symlink())
+        self.assertEqual((self.dest / "alpha.md").read_text(), "mine\n")
+
     def test_non_flat_unchanged(self):
         self.run_it()
         link = self.dest / "alpha"
