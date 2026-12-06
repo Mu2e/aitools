@@ -4,8 +4,8 @@ The usual install and the usual service units, with `--site online`. As the
 shift account, on the machine that runs it (mu2e-worker-01):
 
 ```bash
-B=~/hep-genesis                # hg/ the install, nvm/ node, data/ chats and settings (/scratch_local is noexec)
-A=~/ots_ops/aitools/harness/hep-genesis
+B=~/agent/hep-genesis          # hg/ the install, nvm/ node, data/ chats and settings (/scratch_local is noexec)
+A=~/agent/aitools/harness/hep-genesis
 export NVM_DIR=$B/nvm UV_CACHE_DIR=$B/hg/uv-cache PATH=$HOME/.local/bin:$PATH
 
 # once: node, to build the web UI (nvm's own installer, from github.com/nvm-sh/nvm)
