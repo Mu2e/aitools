@@ -138,8 +138,8 @@ UI under Automations, where its prompt and settings can be edited.
 its `servers.json` reads the online registry on mu2e-worker-01 (daq, dcs,
 slack) next to the offline one, its context says what the online daq server
 offers, and `daq/daq-events.json` starts an investigation when OTS begins to
-report errors (`daq.ots_event_counts`, every minute). The whole deployment
-on mu2e-worker-01, from nothing: `hosts/mu2e-worker-01/install.sh`.
+report errors (`daq.ots_event_counts`, every minute). The commands for a
+deployment from nothing: [sites/online/README.md](sites/online/README.md).
 
 ### What an automation file says
 

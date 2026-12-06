@@ -53,6 +53,9 @@
 #                       (repeatable). Needed when the proxy does not pass the
 #                       host name on: without it the page loads and every
 #                       action in it is refused.
+#   --this-host-only    The units start on this machine only (ConditionHost).
+#                       For an account whose home, and with it
+#                       ~/.config/systemd, is shared by several machines.
 #   --dry-run           Print the unit and exit.
 #
 # Once per account, or the services stop at logout:  loginctl enable-linger
@@ -66,7 +69,7 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 usage() { sed -n '2,/^$/s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2; exit 2; }
 
-data="" env_file="" home="" root="" dry=0 web_port="" web_args="" web_opts=0
+data="" env_file="" home="" root="" dry=0 web_port="" web_args="" web_opts=0 host_only=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --data-dir) data="${2:?}"; shift 2 ;;
@@ -79,6 +82,7 @@ while [[ $# -gt 0 ]]; do
       # They end up on the unit's ExecStart line: plain address characters only.
       [[ "${2:-}" =~ ^[A-Za-z0-9._:/~,-]+$ ]] || { echo "ERROR: $1 takes an address or path (got '${2:-}')" >&2; exit 2; }
       web_args+=" --${1#--web-} $2"; web_opts=1; shift 2 ;;
+    --this-host-only) host_only=1; shift ;;
     --dry-run) dry=1; shift ;;
     *) usage ;;
   esac
@@ -95,7 +99,8 @@ root="${root:-$(cd "$here/../../.." && pwd -P)}"
 
 render() {
   sed -e "s|@DATA_DIR@|$data|g" -e "s|@HOME_DIR@|$home|g" -e "s|@ENV_FILE@|$env_file|g" \
-      -e "s|@DEPLOY_ROOT@|$root|g" -e "s|@WEB_PORT@|$web_port|g" -e "s|@WEB_ARGS@|$web_args|g" "$1"
+      -e "s|@DEPLOY_ROOT@|$root|g" -e "s|@WEB_PORT@|$web_port|g" -e "s|@WEB_ARGS@|$web_args|g" "$1" \
+    | if [[ "$host_only" == 1 ]]; then sed "/^\[Unit\]/a ConditionHost=$(hostname -f)"; else cat; fi
 }
 unit="$(render "$here/hep-genesis-automations.service.in")"
 web_unit=""
