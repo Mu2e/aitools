@@ -24,10 +24,16 @@ cp $B/hg/current/site/env.template $D/.env && chmod 600 $D/.env
 #   scp mu2e-dl-02:/data/archi/hep-genesis/data/{.env,models.json} $D/ && chmod 600 $D/.env $D/models.json
 #   scp mu2e-dl-02:/data/archi/hep-genesis/data/mikey_token ~/.secrets/mikey_key_offline && chmod 600 ~/.secrets/mikey_key_offline
 
+# once: the lines this deployment adds to $D/.env
+#   HEP_WEB_ADMIN_PASSWORD=<at least 8 characters>   settings, servers and automations need it (the UI has no token)
+#   HEP_AUTO_REPORT=research                         PDF reports after research runs only
+#   LOG_URL=http://mu2eaigpvm01.fnal.gov:8199/usage  usage counts to the shared table (host: this machine)
+#   MIKEY_TOKEN=<content of ~/.secrets/mikey_key_offline>   the usage log service asks for it
+
 # the services (again after an upgrade that changed the units)
 $B/hg/current/systemd/install-unit.sh --data-dir $D --env-file $D/.env \
     --home $HOME --web-port 8110 --web-no-token --this-host-only
-HEP_PROJECTS_DIR=$D/projects $B/hg/current/bin/hep-genesis-add-automation daq/daq-events.json
+HEP_PROJECTS_DIR=$D/projects $B/hg/current/bin/hep-genesis-add-automation dqm-alarm/dqm-alarms.json
 systemctl --user enable hep-genesis-automations hep-genesis-web
 systemctl --user restart hep-genesis-automations hep-genesis-web
 ```
