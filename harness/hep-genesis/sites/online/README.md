@@ -32,7 +32,8 @@ cp $B/hg/current/site/env.template $D/.env && chmod 600 $D/.env
 
 # the services (again after an upgrade that changed the units)
 $B/hg/current/systemd/install-unit.sh --data-dir $D --env-file $D/.env \
-    --home $HOME --web-port 8110 --web-no-token --this-host-only
+    --home $HOME --web-port 8110 --web-no-token --this-host-only \
+    --web-host 0.0.0.0 --web-allow 131.225.245.0/24 --web-allow 10.226.9.0/24
 HEP_PROJECTS_DIR=$D/projects $B/hg/current/bin/hep-genesis-add-automation dqm-alarm/dqm-alarms.json
 systemctl --user enable hep-genesis-automations hep-genesis-web
 systemctl --user restart hep-genesis-automations hep-genesis-web
@@ -42,8 +43,9 @@ systemctl --user restart hep-genesis-automations hep-genesis-web
   (`mikey_key_online` for daq, dcs, slack; `mikey_key_offline` for the
   offline servers).
 - `--this-host-only`: the account's home is shared by the MC-2 machines.
-- The web UI is on 127.0.0.1:8110, without a token (`--web-no-token`):
-  `ssh -L 8110:localhost:8110 mu2e-worker-01`. Everyone who can log in to
-  the machine can use it and acts as the shift account in it.
+- The web UI is http://mu2e-worker-01.fnal.gov:8110/, without a token, for
+  the two MC-2 networks only (`--web-allow`; the gateways are in the first).
+  Everyone there can use it and acts as the shift account in it; settings,
+  servers and automations need the administrator password.
 - A second OTS area: another folder for `B` and another `--web-port`; the
   unit names are fixed, so it needs another account or machine for now.
