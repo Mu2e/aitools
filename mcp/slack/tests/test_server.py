@@ -395,3 +395,17 @@ def test_list_channels_with_unresolved_channels(poster, monkeypatch):
     assert rows["gone-read"]["post"] is False and rows["gone-read"]["id"] is None      # was: post true
     assert rows["gone-post"]["post"] is False and rows["gone-post"]["read"] is False   # was: not listed
     assert rows["test_llm"]["post"] is True and rows["mu2e-shift"]["post"] is False
+
+
+def test_http_posting_needs_an_explicit_switch_and_auth(poster, monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.delenv("SLACK_MCP_POST_OVER_HTTP", raising=False)
+    assert "stdio only" in S.http_post_refusal()
+    monkeypatch.setenv("SLACK_MCP_POST_OVER_HTTP", "1")
+    monkeypatch.setattr(S.mcp, "settings", SimpleNamespace(auth=None))
+    assert "needs authentication" in S.http_post_refusal()
+    monkeypatch.setattr(S.mcp, "settings", SimpleNamespace(auth=object()))
+    assert S.http_post_refusal() == ""
+    monkeypatch.setenv("SLACK_MCP_POST_CHANNELS", "")           # read-only: nothing to refuse
+    monkeypatch.delenv("SLACK_MCP_POST_OVER_HTTP")
+    assert S.http_post_refusal() == ""

@@ -47,6 +47,12 @@ lists, for example a digest automation that writes to one channel. The HTTP
 server refuses to start with a post list: there every key holder would get
 the tool.
 
+Where that is what is wanted (a deployment with its own keys file whose
+holders may all post, such as the online MC-2 servers writing to
+`#mu2e-shift`), set `SLACK_MCP_POST_OVER_HTTP=1` as well. The HTTP server
+then offers the tool, and refuses to start without `MIKEY_KEYS_FILE`. The
+limits below then hold for the server as a whole, not per chat.
+
 What a post can and cannot do:
 
 - **Only the post channels.** The list is separate from the read list; a
@@ -106,7 +112,8 @@ post list this server never posts with it. Scopes by use case for all our Slack 
 |---|---|
 | `SLACK_BOT_TOKEN` | bot token (required) |
 | `SLACK_MCP_CHANNELS` | comma-separated channel names (no `#`) or ids — the allowlist (required, unless the copy only posts) |
-| `SLACK_MCP_POST_CHANNELS` | channels that can be posted to; empty (default) = no post tool. stdio only |
+| `SLACK_MCP_POST_CHANNELS` | channels that can be posted to; empty (default) = no post tool. stdio only, unless the next one is set |
+| `SLACK_MCP_POST_OVER_HTTP` | `1`: also offer the post tool over HTTP, to every key holder; needs `MIKEY_KEYS_FILE` |
 | `SLACK_MCP_POST_MAX_CHARS` / `SLACK_MCP_POST_PER_HOUR` | limits of a post, default 12000 characters and 5 an hour |
 | `SLACK_MCP_POST_FOOTER` | the line under every post; default "_AI-generated; may contain mistakes._", empty = none |
 | `SLACK_MCP_POST_LOG` | file that gets one JSON line per post (channel, length, permalinks) |

@@ -758,6 +758,26 @@ def _delete(links: list[str]) -> int:
     return 1 if failed else 0
 
 
+def http_post_refusal() -> str:
+    """Why the HTTP server must not start with the current post settings; "" if it may.
+
+    Over HTTP every holder of a key gets the post tool, so a post list alone
+    is refused: posting is meant for a stdio copy that one application
+    starts with its own lists. A deployment where all key holders may post
+    (e.g. an operations cluster with its own keys file) says so with
+    SLACK_MCP_POST_OVER_HTTP=1, and then auth must be on."""
+    if not post_allowlist():
+        return ""
+    if os.environ.get("SLACK_MCP_POST_OVER_HTTP", "").strip().lower() not in ("1", "true", "yes"):
+        return ("SLACK_MCP_POST_CHANNELS is set; posting is offered over stdio only (--transport stdio). "
+                "Unset it for the HTTP server, or set SLACK_MCP_POST_OVER_HTTP=1 if every key holder "
+                "of this server may post.")
+    if not mcp.settings.auth:
+        return ("SLACK_MCP_POST_OVER_HTTP=1 needs authentication: set MIKEY_KEYS_FILE. "
+                "Without it anyone who reaches the port could post.")
+    return ""
+
+
 def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=os.environ.get("SLACK_MCP_LOG_LEVEL", "INFO"), stream=sys.stderr,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -769,11 +789,9 @@ def main(argv: list[str] | None = None) -> None:
     if args.transport == "stdio":
         mcp.run(transport="stdio")
         return
-    if post_allowlist():
-        # Over HTTP every holder of a key would get the post tool. Posting is
-        # for a stdio copy that one application starts with its own lists.
-        print("slack-mcp: SLACK_MCP_POST_CHANNELS is set; posting is offered over stdio only "
-              "(--transport stdio). Unset it for the HTTP server.", file=sys.stderr)
+    refusal = http_post_refusal()
+    if refusal:
+        print(f"slack-mcp: {refusal}", file=sys.stderr)
         sys.exit(2)
     LOGGER.info("Starting slack MCP server over streamable-http on %s:%s (channels=%s, post=%s, auth=%s)",
                 args.host, args.port, ",".join(allowlist()) or "-", ",".join(post_allowlist()) or "off",
