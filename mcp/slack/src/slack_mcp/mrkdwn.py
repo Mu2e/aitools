@@ -67,16 +67,35 @@ def to_mrkdwn(text: str) -> str:
     return "```".join(parts)
 
 
+def _cut(line: str, limit: int) -> int:
+    """Where to cut a line longer than ``limit``: after the last space before
+    the limit, and never inside a ``<url|text>`` link or an ``&amp;`` escape,
+    which would show as broken markup. Falls back to the limit itself when
+    there is no such place (one link or word longer than the limit)."""
+    cut = line.rfind(" ", 0, limit) + 1 or limit
+    head = line[:cut]
+    link_start = head.rfind("<")
+    if link_start > head.rfind(">"):          # the cut is inside <...>
+        cut = link_start
+    else:
+        escape_start = head.rfind("&", max(0, cut - 5))
+        if escape_start != -1 and ";" not in head[escape_start:]:
+            cut = escape_start                # the cut is inside &...;
+    return cut if cut > 0 else limit
+
+
 def chunks(text: str, size: int = CHUNK) -> list[str]:
     """Split on line boundaries into pieces of at most ``size`` characters.
     A code fence that is open where a piece ends is closed there and opened
-    again in the next piece."""
+    again in the next piece. A single line longer than a piece is cut at a
+    space, not inside a link or an escape (see ``_cut``)."""
     out, current, fenced = [], "", False
     lines = []
     for line in text.splitlines(keepends=True):
         while len(line) > size - 8:
-            lines.append(line[:size - 8])
-            line = line[size - 8:]
+            cut = _cut(line, size - 8)
+            lines.append(line[:cut])
+            line = line[cut:]
         lines.append(line)
     for line in lines:
         if current and len(current) + len(line) > size - 8:

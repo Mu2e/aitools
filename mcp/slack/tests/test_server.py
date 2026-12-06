@@ -305,3 +305,93 @@ def test_post_returns_the_ts_for_a_reply(poster):
     reply = S.post_message("test_llm", "more on one topic", thread_ts=first["ts"])
     assert reply["posted"] is True and reply["ts"] != first["ts"]
     assert [c[3] for c in posts(poster)] == [None, first["ts"]]
+
+
+# -- review of the posting change ---------------------------------------------
+
+def test_long_line_is_cut_at_a_space_not_in_a_link_or_escape():
+    from slack_mcp.mrkdwn import chunks
+    link = "<https://docdb.example/cgi-bin/ShowDocument?docid=1|a note with spaces>"
+    line = ("word " * 30 + link + " ") * 40 + "a &amp; b " * 300          # one line, far over a piece
+    pieces = chunks(line, 400)
+    assert len(pieces) > 1 and all(len(p) <= 400 for p in pieces) and "".join(pieces) == line
+    for piece in pieces:
+        assert piece.count("<") == piece.count(">")                       # no link cut open
+        assert not __import__("re").search(r"&[a-z]{0,3}$", piece)        # no escape cut open
+        assert piece == pieces[-1] or piece.endswith(" ") or piece.endswith(">")
+    # nothing to cut at: the limit itself
+    assert [len(p) for p in chunks("x" * 1000, 400)] == [392, 392, 216]
+
+
+class SlackRefusal(Exception):
+    """Like slack_sdk's SlackApiError: Slack answered, with an error code."""
+
+    def __init__(self, error):
+        super().__init__(error)
+        self.response = {"ok": False, "error": error}
+
+
+def test_refused_post_can_be_retried_and_does_not_count(poster, monkeypatch):
+    monkeypatch.setattr(S, "POST_PER_HOUR", 1)
+    real = poster.client.chat_postMessage
+
+    def refuse(**kwargs):
+        raise SlackRefusal("not_in_channel")
+
+    monkeypatch.setattr(poster.client, "chat_postMessage", refuse)
+    with pytest.raises(ValueError) as e:
+        S.post_message("test_llm", "the digest")
+    assert "invite" in str(e.value)
+    monkeypatch.setattr(poster.client, "chat_postMessage", real)           # the bot was invited
+    assert S.post_message("test_llm", "the digest")["posted"] is True      # same text, same hour, only slot
+
+
+def test_timeout_keeps_the_block(poster, monkeypatch):
+    def time_out(**kwargs):
+        raise TimeoutError("timed out")                                    # the post may be there
+
+    real = poster.client.chat_postMessage
+    monkeypatch.setattr(poster.client, "chat_postMessage", time_out)
+    with pytest.raises(TimeoutError):
+        S.post_message("test_llm", "the digest")
+    monkeypatch.setattr(poster.client, "chat_postMessage", real)
+    with pytest.raises(ValueError) as e:
+        S.post_message("test_llm", "the digest")
+    assert "already posted" in str(e.value) and not posts(poster)
+
+
+def test_post_that_fails_part_way_is_logged_and_named(poster, monkeypatch, tmp_path):
+    import json
+    monkeypatch.setenv("SLACK_MCP_POST_LOG", str(tmp_path / "posts.jsonl"))
+    real = poster.client.chat_postMessage
+
+    def second_fails(**kwargs):
+        if posts(poster):
+            raise SlackRefusal("ratelimited")
+        return real(**kwargs)
+
+    monkeypatch.setattr(poster.client, "chat_postMessage", second_fails)
+    text = "\n".join(f"line {i:04d} " + "x" * 60 for i in range(120))     # several messages
+    with pytest.raises(ValueError) as e:
+        S.post_message("test_llm", text)
+    assert "only the first 1 of" in str(e.value) and "p901000001" in str(e.value) and "ratelimited" in str(e.value)
+    record = json.loads((tmp_path / "posts.jsonl").read_text())
+    assert record["partial"] is True and record["messages_posted"] == 1 and record["messages_total"] > 1
+    assert record["permalinks"] == ["https://mu2e.slack.com/archives/G0000000002/p901000001"]
+    # a retry, also from a new process, does not post the first message again
+    monkeypatch.setattr(poster.client, "chat_postMessage", real)
+    fresh = S.SlackReader(client=FakeClient())
+    monkeypatch.setattr(S, "_reader", fresh)
+    with pytest.raises(ValueError) as e:
+        S.post_message("test_llm", text)
+    assert "already posted" in str(e.value) and not posts(fresh)
+
+
+def test_list_channels_with_unresolved_channels(poster, monkeypatch):
+    monkeypatch.setenv("SLACK_MCP_CHANNELS", "mu2e-shift,gone-read")
+    monkeypatch.setenv("SLACK_MCP_POST_CHANNELS", "test_llm,gone-post")
+    rows = {c["name"]: c for c in S.list_channels(refresh=True)}
+    assert set(rows) == {"mu2e-shift", "gone-read", "test_llm", "gone-post"}
+    assert rows["gone-read"]["post"] is False and rows["gone-read"]["id"] is None      # was: post true
+    assert rows["gone-post"]["post"] is False and rows["gone-post"]["read"] is False   # was: not listed
+    assert rows["test_llm"]["post"] is True and rows["mu2e-shift"]["post"] is False

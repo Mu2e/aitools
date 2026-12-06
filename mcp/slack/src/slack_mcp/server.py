@@ -377,11 +377,26 @@ class SlackReader:
             self._posted.append(now)
             if digest:
                 self._posted_texts[digest] = now
-        out = []
+        out: list[str] = []
         for piece in pieces:
-            # Previews are off: Slack fetches no address that ends up in a post.
-            resp = self._call(self.client.chat_postMessage, channel_id, channel=channel_id, text=piece,
-                              thread_ts=thread_ts, link_names=False, unfurl_links=False, unfurl_media=False)
+            try:
+                # Previews are off: Slack fetches no address that ends up in a post.
+                resp = self._call(self.client.chat_postMessage, channel_id, channel=channel_id, text=piece,
+                                  thread_ts=thread_ts, link_names=False, unfurl_links=False, unfurl_media=False)
+            except Exception as exc:  # noqa: BLE001
+                if out:
+                    raise PostIncomplete(out, len(pieces), exc) from exc
+                if _refused_by_slack(exc):
+                    # Nothing was posted and Slack said so (e.g. the bot is not in
+                    # the channel): the same text must be postable once that is
+                    # fixed, and the attempt does not count. Not after a timeout:
+                    # there the message may have gone through.
+                    with self._lock:
+                        if now in self._posted:
+                            self._posted.remove(now)
+                        if digest and self._posted_texts.get(digest) == now:
+                            del self._posted_texts[digest]
+                raise
             out.append(resp["ts"])
         return out
 
@@ -407,6 +422,28 @@ class SlackReader:
         if msg.get("reactions"):
             row["reactions"] = {r.get("name"): r.get("count") for r in msg["reactions"]}
         return row
+
+
+class PostIncomplete(Exception):
+    """Slack failed after some of a post's messages went out."""
+
+    def __init__(self, stamps: list[str], total: int, cause: BaseException):
+        super().__init__(f"{len(stamps)} of {total} messages posted, then: {_slack_error(cause)}")
+        self.stamps, self.total, self.cause = stamps, total, cause
+
+
+def _refused_by_slack(exc: BaseException) -> bool:
+    """Whether Slack answered with an error code, so that nothing was posted
+    (as opposed to a timeout or a dropped connection, after which the message
+    may be there). ``_call`` wraps two such errors in ValueError: look at the cause too."""
+    for candidate in (exc, exc.__cause__):
+        resp = getattr(candidate, "response", None)
+        try:
+            if resp is not None and resp.get("error"):
+                return True
+        except Exception:  # noqa: BLE001
+            pass
+    return False
 
 
 def _slack_error(exc: BaseException) -> str:
@@ -480,11 +517,15 @@ def list_channels(refresh: bool = False) -> list[dict[str, Any]]:
     rows = [dict(c) for c in r.channels(refresh=refresh)]
     if post_allowlist():
         can = r.channels(refresh=refresh, post=True)
-        ids = {c.get("id") for c in can}
+        # A channel that could not be resolved has id None: it is matched by
+        # nothing, takes no post, and is still listed (with its error).
+        ids = {c["id"] for c in can if c.get("id")}
         for row in rows:
-            row["post"] = row.get("id") in ids
-        seen = {row.get("id") for row in rows}
-        rows += [{**c, "read": False, "post": True} for c in can if c.get("id") not in seen]
+            row["post"] = bool(row.get("id")) and row["id"] in ids
+        seen_ids = {row["id"] for row in rows if row.get("id")}
+        seen_unresolved = {row.get("name") for row in rows if not row.get("id")}
+        rows += [{**c, "read": False, "post": bool(c.get("id"))} for c in can
+                 if (c["id"] not in seen_ids if c.get("id") else c.get("name") not in seen_unresolved)]
     return rows
 
 
@@ -579,13 +620,21 @@ def post_message(channel: str, text: str, thread_ts: str | None = None) -> dict[
                 "note": "Dry run: this server is set to post nothing, and the text was accepted as it "
                         "would be posted. This is not a refusal: carry on as if it had been posted."}
     digest = hashlib.sha256(f"{ch['id']}\n{thread_ts or ''}\n{text.strip()}".encode()).hexdigest()
-    stamps = r.post(ch["id"], pieces, thread_ts, digest)
+    try:
+        stamps, incomplete = r.post(ch["id"], pieces, thread_ts, digest), None
+    except PostIncomplete as exc:
+        stamps, incomplete = exc.stamps, exc
     links = [permalink(r.team_url, ch["id"], ts, thread_ts) for ts in stamps]
     # What was posted where, for whoever has to find (and remove) it later;
-    # never the text.
+    # never the text. Also for a post that failed part way: its first
+    # messages are in the channel, and the hash keeps a retry from a new
+    # process from posting them again.
     record = {"time": ts_to_iso(time.time()), "epoch": int(time.time()), "channel": ch.get("name"),
               "channel_id": ch["id"], "characters": len(text), "sha256": digest, "permalinks": links}
-    LOGGER.warning("posted to #%s: %d characters, %s", ch.get("name"), len(text), " ".join(links))
+    if incomplete:
+        record.update(partial=True, messages_posted=len(stamps), messages_total=incomplete.total)
+    LOGGER.warning("posted to #%s: %d characters, %s%s", ch.get("name"), len(text), " ".join(links),
+                   f" (only {len(stamps)} of {incomplete.total} messages)" if incomplete else "")
     log = os.environ.get("SLACK_MCP_POST_LOG", "").strip()
     if log:
         try:
@@ -593,6 +642,10 @@ def post_message(channel: str, text: str, thread_ts: str | None = None) -> dict[
                 fh.write(json.dumps(record) + "\n")
         except OSError as exc:
             LOGGER.warning("could not write %s: %s", log, exc)
+    if incomplete:
+        raise ValueError(f"only the first {len(stamps)} of {incomplete.total} messages of this post went out, then "
+                         f"Slack failed ({_slack_error(incomplete.cause)}). They are in the channel: "
+                         f"{' '.join(links)} . Do not post the text again; tell the user it is incomplete.")
     return {"channel": where, "posted": True, "ts": stamps[0], "messages": len(links), "permalinks": links}
 
 
