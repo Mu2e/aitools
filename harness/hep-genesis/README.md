@@ -137,8 +137,9 @@ UI under Automations, where its prompt and settings can be edited.
 `site/` and `automations/`. There is one, `online`, for the MC-2 machines:
 its `servers.json` reads the online registry on mu2e-worker-01 (daq, dcs,
 slack) next to the offline one, its context says what the online daq server
-offers, and `daq/daq-events.json` starts an investigation when OTS begins to
-report errors (`daq.ots_event_counts`, every minute). The commands for a
+offers and where findings go (agent notes, agentlog reports), and
+`daq/ots-errors.json` investigates each new OTS error (`daq.ots_events`,
+every minute) and answers with an agent note linked to it. The commands for a
 deployment from nothing: [sites/online/README.md](sites/online/README.md).
 
 ### What an automation file says
