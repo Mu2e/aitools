@@ -165,7 +165,21 @@ checkout's code: backend edits count at the next start, the web UI after
 `scripts/build_mu2e_web.sh` in the checkout. The same command without
 `--src` goes back to the pinned release.
 
+## Start a chat from another page
+
+A page on the same host as the chat UI can open a chat with a question and
+its own data, with a plain HTML form: [START-A-CHAT.md](START-A-CHAT.md).
+
 ## For maintainers
 
 The pinned commit, installing for a service account, the `mu2eai`
 automations service and its web UI: [SERVICE.md](SERVICE.md).
+
+## Credits and license
+
+hep-genesis-agent is developed by [HEP-KE](https://github.com/HEP-KE/hep-genesis-agent)
+and is MIT licensed (Copyright (c) 2026 HEP-KE). Mu2e runs a
+[fork](https://github.com/Mu2e/hep-genesis-agent) with its own additions,
+under the same license; its `LICENSE` file is kept as it is. This folder
+(install scripts, site settings, automations) is part of aitools and under
+aitools' license, Apache 2.0.
