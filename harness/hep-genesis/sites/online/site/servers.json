@@ -5,14 +5,14 @@
       "type": "bearer",
       "token": {
         "env": "MIKEY_TOKEN",
-        "file": "/home/mu2eshift/.secrets/mikey_key_offline"
+        "file": "~/.secrets/mikey_key_offline"
       }
     },
     "mikey-online": {
       "type": "bearer",
       "token": {
         "env": "MIKEY_ONLINE_TOKEN",
-        "file": "/home/mu2eshift/.secrets/mikey_key_online"
+        "file": "~/.secrets/mikey_key_online"
       }
     }
   },
