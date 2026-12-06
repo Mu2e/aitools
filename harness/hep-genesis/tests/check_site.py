@@ -48,7 +48,16 @@ check(all(t in full for t in ("list_alarms", "get_run", "ecl_search_entries", "d
       and "[kb]" not in full and "<!--" not in full, "all servers: a section is missing, or tags/comments are left")
 
 autos = HERE / "automations"
-for path in sorted(autos.glob("*/*.json")):
+# Also the templates and server lists of the other sites (install.sh --site).
+for path in sorted(HERE.glob("sites/*/site/servers.json")):
+    try:
+        doc = json.loads(path.read_text())
+        profiles = set(doc.get("auth", {}))
+        check(all(r.get("token_auth") in profiles for r in doc["registries"]),
+              f"{path.relative_to(HERE)}: a registry names a token profile that is not in auth")
+    except Exception as exc:  # noqa: BLE001
+        problems.append(f"{path.relative_to(HERE)}: {exc}")
+for path in sorted(list(autos.glob("*/*.json")) + list(HERE.glob("sites/*/automations/*/*.json"))):
     try:
         watch.load_spec(path)
     except BaseException as exc:  # load_spec stops with SystemExit
