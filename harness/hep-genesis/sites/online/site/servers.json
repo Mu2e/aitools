@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "auth": {
+    "mikey": {
+      "type": "bearer",
+      "token": {
+        "env": "MIKEY_TOKEN",
+        "file": "/home/mu2eshift/.secrets/mikey_key_offline"
+      }
+    },
+    "mikey-online": {
+      "type": "bearer",
+      "token": {
+        "env": "MIKEY_ONLINE_TOKEN",
+        "file": "/home/mu2eshift/.secrets/mikey_key_online"
+      }
+    }
+  },
+  "registries": [
+    {
+      "url": "http://mu2e-worker-01.fnal.gov:8100/registry",
+      "token_auth": "mikey-online"
+    },
+    {
+      "url": "http://mu2eaigpvm01.fnal.gov:8000/registry",
+      "token_auth": "mikey"
+    }
+  ],
+  "registry_enabled": {
+    "daq": true,
+    "dcs": true,
+    "slack": true,
+    "kb": true,
+    "dqm": true,
+    "ecl": true,
+    "runs": true,
+    "memory": true,
+    "agentlog": true,
+    "metacat": true,
+    "inspirehep": true,
+    "arxiv": true
+  },
+  "servers": [
+    {
+      "name": "hep-research-aid",
+      "transport": "stdio",
+      "module": "hep_genesis.domain.mcp_server"
+    }
+  ]
+}

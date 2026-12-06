@@ -125,6 +125,16 @@ Add one to your own data folder with
 `hep-genesis-add-automation <project>/<name>.json`, then start it in the web
 UI under Automations, where its prompt and settings can be edited.
 
+### Other sites
+
+`install.sh --site <name>` puts the settings of `sites/<name>/` on top of
+`site/` and `automations/`. There is one, `online`, for the MC-2 machines:
+its `servers.json` reads the online registry on mu2e-worker-01 (daq, dcs,
+slack) next to the offline one, its context says what the online daq server
+offers, and `daq/daq-events.json` starts an investigation when OTS begins to
+report errors (`daq.ots_event_counts`, every minute). The whole deployment
+on mu2e-worker-01, from nothing: `hosts/mu2e-worker-01/install.sh`.
+
 ### What an automation file says
 
 Three things: what to check, when that triggers, and the action then taken.
