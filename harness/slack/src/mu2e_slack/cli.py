@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import signal
 import sys
 
@@ -118,8 +119,24 @@ def main(argv: list[str] | None = None) -> None:
         print(version())
         return
 
-    from .registry_backend import RegistryBackend  # noqa: PLC0415  (pulls in httpx2/aiohttp)
-    backend = RegistryBackend(cfg)
+    # MU2E_SLACK_BACKEND=hep-genesis: a hep-genesis deployment answers, one
+    # chat per thread (hepgenesis_backend.py). Default: the chat loop of this
+    # package over the MCP registry.
+    which = os.environ.get("MU2E_SLACK_BACKEND", "").strip().lower() or "registry"
+    backend: Backend
+    if which == "hep-genesis":
+        from .hepgenesis_backend import HepGenesisBackend, Settings  # noqa: PLC0415
+        try:
+            backend = HepGenesisBackend(Settings())
+        except RuntimeError as exc:
+            print(f"mu2e-slack-bot: {exc}", file=sys.stderr)
+            sys.exit(2)
+    elif which == "registry":
+        from .registry_backend import RegistryBackend  # noqa: PLC0415  (pulls in httpx2/aiohttp)
+        backend = RegistryBackend(cfg)
+    else:
+        print(f"mu2e-slack-bot: MU2E_SLACK_BACKEND={which!r}: use registry or hep-genesis", file=sys.stderr)
+        sys.exit(2)
     if args.check:
         sys.exit(asyncio.run(check(cfg, backend)))
     sys.exit(asyncio.run(run(cfg, backend)))
