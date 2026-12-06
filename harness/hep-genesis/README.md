@@ -99,6 +99,18 @@ Then add it under **Servers → Add server** (name `mu2e-analysis`, transport
 
 **Connect** on its row lists its tools, or says why it could not start.
 
+## Skills
+
+hep-genesis gets the same Mu2e skills as Claude Code and goose: the folders
+of aitools `skills/` (less the pull-request ones `harness/shared/skills.conf`
+excludes), among them `daq-watchdog-investigation` and
+`dqm-alarm-investigation`, which the automations follow. Each release carries
+a read-only copy; every `. env.sh` (and the service units, before they start)
+links them into your workspace as `skills/<name>.md`. Your own skills, in
+`/exp/mu2e/app/users/$USER/skills/<name>/SKILL.md`, come first, and a file
+you put in the workspace's `skills/` yourself is never replaced. To change a
+Mu2e skill, change it in aitools.
+
 ## Automations
 
 An automation checks something on a schedule and starts a chat when a
@@ -106,7 +118,7 @@ condition is met. Two templates come with the harness:
 
 | Template | Checks | Fires | Starts |
 |---|---|---|---|
-| `dqm-alarm/dqm-alarms.json` | `dqm.list_alarms` (open), every 5 min | a new alarm, or a change of an alarm's level | a quick chat that investigates it with dqm, runs, ecl, kb |
+| `dqm-alarm/dqm-alarms.json` | `dqm.list_alarms` (open), every 5 min | a new alarm, or a change of an alarm's level | a quick chat that investigates it with dqm, runs, ecl, kb: the episode's causes, whether the same alarm fired before and how that ended, the metrics against their limits, the runs and logbook around its onset. It answers in four sections (Summary, Likely cause, Evidence, Confidence) with links into the DQM app. At most 10 chats an hour (DQM alarms come as one daily batch); an alarm beyond that gets no chat, which the automation's events say. It has coding off for now; with `"coding": true`, where a coding container is set (mu2e-dl-02), it may also run code on the data it fetched |
 | `docdb-digest/docdb-daily.json` | the clock | Tuesday to Saturday at 08:00 | a quick chat that writes a short digest of the day before, by topic: DocDB (kb), with the logbook, runs and data quality where they add something, and posts it to a Slack channel |
 | `docdb-digest/docdb-weekly.json` | the clock | Monday at 08:00 | the same for the week Monday to Sunday: one short post on where things stand, and up to three replies in its thread for what is worth more |
 
@@ -147,8 +159,12 @@ The DQM template without its prompt:
   | `change` | anything in the result differs from the check before | `path` |
 
 - **`action`**: the chat it starts: the `prompt`, the MCP `servers` the chat
-  may use, its `budget`, and optionally `project`, `mode`, `endpoint`/`model`
-  and `max_per_hour` (4).
+  may use, its `budget`, and optionally `project`, `mode`, `endpoint`/`model`,
+  `max_per_hour` (4) and `coding`. A chat with `servers` gets no coding
+  tasks unless `"coding": true`, and then only on a host with a coding
+  container (`HEP_CODER_CONTAINER`); elsewhere it runs without coding. The
+  container shares the host's network: the code can reach what the host
+  can.
 
 For more than one, `checks` (named) and `triggers` (a list) take the place of
 `check` and `trigger`; each trigger then names its check and may have its own
@@ -170,6 +186,13 @@ harness/hep-genesis/install.sh /exp/mu2e/app/users/$USER/hep-genesis --src <your
 checkout's code: backend edits count at the next start, the web UI after
 `scripts/build_mu2e_web.sh` in the checkout. The same command without
 `--src` goes back to the pinned release.
+
+## Machines
+
+`hosts/<machine>/` keeps what one machine runs beyond this folder:
+`hosts/mu2e-dl-02/start.sh` starts the shift web UI on mu2e-dl-02 (with the
+live `daq`/`dcs` servers), and `cutover.sh` moved it there from its own
+checkout of hep-genesis-agent.
 
 ## Start a chat from another page
 

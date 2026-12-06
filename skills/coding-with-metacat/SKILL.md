@@ -1,4 +1,3 @@
-```skill
 ---
 name: coding-with-metacat
 description: Query and manipulate Mu2e file metadata using the metacat Python API. Use for programmatic file discovery, metadata manipulation, and integration into analysis code and reproducible workflows.
@@ -785,5 +784,3 @@ This skill was validated against metacat 4.1.4 using the dataset `mu2e:mcs.mu2e.
 5. **Client Import Path** - In this environment, use `from metacat.webapi import MetaCatClient`.
 
 For detailed investigation results, see [METACAT_INVESTIGATION_SUMMARY.md](../../METACAT_INVESTIGATION_SUMMARY.md).
-
-```

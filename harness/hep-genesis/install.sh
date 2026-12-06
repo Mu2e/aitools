@@ -10,6 +10,8 @@
 #                             bin/      hep-genesis-agent, -web, -service, hep-genesis-watch,
 #                                       hep-genesis-add-automation
 #                             site/ automations/ systemd/ env.sh     from this folder
+#                             skills/   aitools skills/ (read-only files)
+#                             harness/shared/   link-skills.py + skills.conf
 #                             usage/    the usage logger (log-session.py)
 #                             VERSION   hep-genesis commit + aitools commit
 #   DEST/current              -> the release just installed
@@ -234,6 +236,12 @@ uv pip install -q --python "$release/venv/bin/python" "psycopg[binary]" \
 
 echo "[4/5] Site files and commands"
 cp -r "$here/site" "$here/automations" "$here/systemd" "$release/"
+# The Mu2e skills (aitools skills/), and the linker that puts them in a
+# workspace (env.sh and the units run it). skills.conf's "../../skills" is
+# then the release's own copy.
+cp -r "$here/../../skills" "$release/skills"
+mkdir -p "$release/harness/shared"
+cp "$here/../shared/link-skills.py" "$here/../shared/skills.conf" "$release/harness/shared/"
 # The usage logger (hep-genesis runs it after every turn: HEP_TURN_HOOK) with
 # the record format it shares with the other harnesses.
 mkdir "$release/usage"
@@ -246,7 +254,11 @@ done
 cp "$here/bin/hep-genesis-watch" "$here/bin/hep-genesis-add-automation" "$release/bin/"
 chmod 755 "$release/bin/hep-genesis-watch" "$release/bin/hep-genesis-add-automation"
 # Readable by other accounts whatever the modes in the aitools checkout were.
-chmod -R u+rwX,go+rX,go-w "$release/site" "$release/automations" "$release/systemd" "$release/env.sh" "$release/bin" "$release/usage"
+chmod -R u+rwX,go+rX,go-w "$release/site" "$release/automations" "$release/systemd" "$release/env.sh" "$release/bin" "$release/usage" \
+  "$release/skills" "$release/harness"
+# Skill files read-only: one edited through a workspace link would change the
+# release, and be lost with it. Folders stay writable, so the release can be removed.
+find "$release/skills" -type f -exec chmod a-w {} +
 printf 'hep-genesis %s\naitools %s\ninstalled %s\n' "$commit" "$aitools" "$(date -u +%Y-%m-%dT%H:%MZ)" > "$release/VERSION"
 "$release/bin/hep-genesis-agent" --help >/dev/null   # the install imports and runs
 

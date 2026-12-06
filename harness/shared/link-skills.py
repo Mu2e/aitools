@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Put the Mu2e skills, and the user's own, where a harness looks for skills.
 
-    link-skills.py DEST [--copy] [--only LIST] [-v]
+    link-skills.py DEST [--copy] [--flat] [--only LIST] [-v]
 
 DEST is the harness's skill folder (Claude Code: <home>/.claude/skills,
 goose: <home>/.agents/skills). Every skill found in the sources -- a folder
@@ -10,6 +10,8 @@ With --copy it gets a copy instead: for the sandbox home, where the sources
 (/exp, a git clone) are not mounted. --only limits the set to the named
 skills ("a,b,c"), or to nothing ("none"): the box wrappers pass
 $MU2E_BOX_SKILLS there, for an agent that should start with few or none.
+With --flat a skill is DEST/<name>.md, a link to (or with --copy, a copy
+of) its SKILL.md: for hep-genesis, which reads <workspace>/skills/*.md.
 
 Sources and exclusions are listed in skills.conf next to this file:
 
@@ -21,9 +23,10 @@ $MU2E_SKILL_SOURCES (colon-separated folders) come before those of the
 file. A source that does not exist is skipped.
 
 What is in DEST already is respected: a real folder or file of a skill's
-name is the user's own and is left alone (it wins); only what an earlier run
-put there (recorded in DEST/.mu2e-skills) is replaced or, when its skill is
-gone or excluded now, removed. Prints one line: how many skills, from where.
+name is the user's own and is left alone (it wins), also one put in place of
+a link an earlier run made; only what an earlier run put there (recorded in
+DEST/.mu2e-skills, and still a link unless --copy) is replaced or, when its
+skill is gone or excluded now, removed. Prints one line: how many skills, from where.
 """
 
 from __future__ import annotations
@@ -94,7 +97,7 @@ def main(argv: list[str]) -> int:
         only = {n.strip() for n in argv[i + 1].split(",") if n.strip() and n.strip() != "none"}
         del argv[i:i + 2]
     args = [a for a in argv[1:] if not a.startswith("-")]
-    copy, verbose = "--copy" in argv, "-v" in argv or "--verbose" in argv
+    copy, flat, verbose = "--copy" in argv, "--flat" in argv, "-v" in argv or "--verbose" in argv
     if len(args) != 1 or "-h" in argv or "--help" in argv:
         print(__doc__, file=sys.stderr)
         return 2
@@ -120,22 +123,38 @@ def main(argv: list[str]) -> int:
     except (OSError, ValueError, TypeError):
         ours = set()
 
-    # What an earlier run put here and is not wanted any more.
-    for name in sorted(ours - set(skills)):
-        target = dest / name
-        if target.is_symlink() or target.exists():
-            remove(target)
-            if verbose:
-                print(f"  removed {name}")
+    def target_of(name: str) -> Path:
+        return dest / (name + ".md" if flat else name)
+
+    def put_here_by_us(target: Path, name: str) -> bool:
+        # A name in the record that is still what a run made: a link (or,
+        # with --copy, the copy). A real file or folder in a link's place is
+        # the user's own now, whatever the record says.
+        return name in ours and (copy or target.is_symlink())
+
+    # What an earlier run put here and is not wanted any more, in either
+    # layout: a run with --flat replaces the folder links of one without.
+    for name in sorted(ours):
+        for target in (dest / name, dest / (name + ".md")):
+            if name in skills and target == target_of(name):
+                continue
+            if (target.is_symlink() or target.exists()) and put_here_by_us(target, name):
+                remove(target)
+                if verbose:
+                    print(f"  removed {target.name}")
     placed, own = [], []
     for name, src in skills.items():
-        target = dest / name
-        if (target.exists() or target.is_symlink()) and name not in ours:
-            own.append(name)          # the user's own (folder or link) of that name: it wins
+        target = target_of(name)
+        if (target.exists() or target.is_symlink()) and not put_here_by_us(target, name):
+            own.append(name)          # the user's own (folder, file or link) of that name: it wins
             continue
         if target.is_symlink() or target.exists():
             remove(target)
-        if copy:
+        if flat and copy:
+            shutil.copyfile(src / "SKILL.md", target)
+        elif flat:
+            target.symlink_to(src / "SKILL.md")
+        elif copy:
             shutil.copytree(src, target, symlinks=False)
         else:
             target.symlink_to(src, target_is_directory=True)
