@@ -8,6 +8,10 @@ What OTS reports is in its event streams instead:
 - `ots_event_counts` (default: the last 10 minutes): how many errors,
   failed requests and transitions, console errors and warnings there were,
   per subsystem. The quick first look for "is anything wrong?".
+- `ots_error_groups`: the errors with those that belong together (less
+  than two minutes apart, across subsystems) as one group. Use it when
+  there are several errors: the first error of a group is often the
+  cause, the later ones consequences.
 - `ots_events` with `stream` = `errors`, `actions` (who did which
   transition or request), `system` (system messages), `console` (alarms and
   some warnings only; `search_messages` goes deeper) or `agents`. Narrow
