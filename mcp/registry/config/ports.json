@@ -48,5 +48,10 @@
     "port": 8010,
     "description": "Append-only log of agent investigations, stored in Postgres: file_report, comment_on_report, list_reports, get_report, list_refs. Reports are public to every reader; nothing can edit or delete one, so a correction is a new report linked to the original.",
     "token": "yes"
+  },
+  "dqm-assistant": {
+    "port": 8011,
+    "description": "Data-quality assessment of Mu2e runs (github.com/Mu2e/dqm-assistant): assess_run, get_findings, compare, history, list_flagged, list_methods, get_reference, list_histograms, plot_histogram/plot_run/plot_metric, and get_server_info. Suggests a verdict with its evidence; it never sets a good-run flag. One assessment can take minutes and writes a store shared by every caller.",
+    "token": "yes"
   }
 }
