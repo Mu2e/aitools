@@ -70,6 +70,9 @@ install() {
 
   say "registering the services (port $WEB_PORT)"
   "$HG_BASE/hg/current/systemd/install-unit.sh" --data-dir "$DATA" --env-file "$DATA/.env" --web-port "$WEB_PORT"
+  # The services run with HOME=<data>/home: the server list's ~/.secrets must
+  # be the account's there too.
+  ln -sfn "$HOME/.secrets" "$DATA/home/.secrets"
   # ~/.config/systemd/user is on the shared /home: without this the services
   # would start on every machine the account logs in to.
   local unit
