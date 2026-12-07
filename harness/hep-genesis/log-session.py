@@ -14,13 +14,12 @@ and claude-code write; see ../usage/usage_record.py. interface is
 "hep-genesis". No user, no project or chat name, no content: session_id is
 a hash of the project folder and the chat.
 
-    LOG_INTERFACE_BY_SOURCE=1   interface also says where the chat was
-                 started, as the chat file records it: "hep-genesis/slack"
-                 (a Slack thread, through the Slack bot's hep-genesis
-                 backend), "hep-genesis/watchdog" (an automation);
-                 "hep-genesis" stays for the web UI and the command line.
-                 Off by default: the usage log service must know the names
-                 first (its USAGE_INTERFACES), or it refuses the records.
+interface also says where the chat was started, as the chat file records it:
+"hep-genesis/slack" (a Slack thread, through the Slack bot's hep-genesis
+backend), "hep-genesis/watchdog" (an automation); "hep-genesis" stays for
+the web UI and the command line. The usage log service has to know these
+names (its USAGE_INTERFACES; a record with a name it does not know is
+refused). LOG_INTERFACE_BY_SOURCE=0 writes "hep-genesis" for all of them.
 
 Where it goes:
     LOG_OUTPUT   a jsonl file, one line per chat, rewritten in place
@@ -60,14 +59,15 @@ import usage_record  # noqa: E402
 
 INTERFACE = "hep-genesis"
 # Sources of a chat (its file's origin.source) that get an interface name of
-# their own with LOG_INTERFACE_BY_SOURCE; the usage server lists the same names.
+# their own; the usage server lists the same names.
 SOURCE_INTERFACES = {"slack": "hep-genesis/slack", "watchdog": "hep-genesis/watchdog"}
 
 
 def chat_interface(project_dir: Path, chat: str) -> str:
-    """"hep-genesis", or with LOG_INTERFACE_BY_SOURCE the name for where the
-    chat was started. A chat file that cannot be read is plain hep-genesis."""
-    if os.environ.get("LOG_INTERFACE_BY_SOURCE", "").strip().lower() not in ("1", "true", "yes"):
+    """The name for where the chat was started; "hep-genesis" for the web UI,
+    the command line, a chat file that cannot be read, and for everything
+    with LOG_INTERFACE_BY_SOURCE=0."""
+    if os.environ.get("LOG_INTERFACE_BY_SOURCE", "").strip().lower() in ("0", "false", "no"):
         return INTERFACE
     try:
         origin = json.loads((project_dir / "chats" / f"{chat}.json").read_text()).get("origin") or {}
