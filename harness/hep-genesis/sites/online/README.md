@@ -34,7 +34,9 @@ cp $B/hg/current/site/env.template $D/.env && chmod 600 $D/.env
 $B/hg/current/systemd/install-unit.sh --data-dir $D --env-file $D/.env \
     --home $HOME --web-port 8110 --web-no-token --this-host-only \
     --web-host 0.0.0.0 --web-allow 131.225.245.0/24
-HEP_PROJECTS_DIR=$D/projects $B/hg/current/bin/hep-genesis-add-automation dqm-alarm/dqm-alarms.json
+for one in dqm-alarm/dqm-alarms.json daq/ots-errors.json daq-digest/daq-daily.json; do
+  HEP_PROJECTS_DIR=$D/projects $B/hg/current/bin/hep-genesis-add-automation $one
+done
 systemctl --user enable hep-genesis-automations hep-genesis-web
 systemctl --user restart hep-genesis-automations hep-genesis-web
 ```
@@ -49,3 +51,25 @@ systemctl --user restart hep-genesis-automations hep-genesis-web
   servers and automations need the administrator password.
 - A second OTS area: another folder for `B` and another `--web-port`; the
   unit names are fixed, so it needs another account or machine for now.
+
+## The automations
+
+| Automation | When | What it does |
+|---|---|---|
+| `dqm-alarm/dqm-alarms` | a new or worse DQM alarm | looks into it (as offline) |
+| `daq/ots-errors` | a new group of OTS errors (`ots_error_groups`) | finds the cause and posts one agent note for the shifter, linked to the errors |
+| `daq-digest/daq-daily` | every day at 08:00 | a short summary of the last 24 hours of data taking (runs, errors, logbook), posted to #mu2e-shift |
+
+An automation already in the data folder is left alone by
+`hep-genesis-add-automation` (`--force` replaces it); its file in
+`$D/projects/<project>/watches/` can also be edited in place, or in the web
+UI's Automations panel, and is read again without a restart.
+
+- **Digest**: posts through the online `slack` server, which may post to
+  #mu2e-shift only. To try a changed prompt without posting, start it by hand
+  with the last paragraph of the prompt replaced by "post nothing". A post is
+  removed with `slack-mcp --delete <permalink>`.
+- **`if_skipped`** in `ots-errors`: when the hourly limit leaves an error
+  group without an investigation, hep-genesis itself posts an agent note that
+  says so. This needs a hep-genesis that knows `if_skipped`; an older one
+  ignores the entry.

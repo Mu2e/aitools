@@ -22,6 +22,15 @@
   },
   "action": {
     "max_per_hour": 12,
+    "if_skipped": {
+      "server": "daq",
+      "tool": "post_agent_note",
+      "args": {
+        "message": "Not investigated by the agent: its limit of {limit} investigations an hour is reached. {title}",
+        "type": "info",
+        "about": "{item.record_ids}"
+      }
+    },
     "servers": [
       "daq",
       "dcs",
