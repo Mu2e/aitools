@@ -25,12 +25,23 @@ Two places, for two purposes. Do not mix them up, and when a user says
 
 - **For the shifter, now: an agent note** (`post_agent_note` on daq; the OTS
   "Agents" view, Kafka topic OtsAgents; read back with `ots_events` and
-  stream `agents`). Short: what an error means and what to do, in two or
-  three sentences, with subsystem and run number. Give `about` the `id` of
-  every record the note explains (as `ots_events` lists them, e.g.
-  "OtsError/0/131"): the viewer links the note and those records to each
-  other. Once per finding; not for progress reports. These ids are short
-  lived: Kafka drops old records.
+  stream `agents`). The viewer shows it as a card, for a shifter who was
+  not watching and wants to know what really happened:
+  - `summary`: one line, what happened and whether it matters, e.g. "CRV
+    Configure fails: ROC crvROC02 on link 3 does not answer; no CRV run
+    until it is reset".
+  - `message`: what happened, in full: what failed or was seen, where
+    (subsystem, process, board, link), since when and how often, what it
+    caused and what it did not, and the evidence for your conclusion. A
+    paragraph or two in plain words; detail is welcome, tool names and raw
+    dumps are not.
+  - `action`: what the shifter should do now, in a few short sentences,
+    and whom to call if it needs an expert; or that nothing needs doing.
+  Give the subsystem and the run number as their own arguments. Give
+  `about` the `id` of every record the note explains (as `ots_events`
+  lists them, e.g. "OtsError/0/131"): the viewer links the note and those
+  records to each other. Once per finding; not for progress reports. These
+  ids are short lived: Kafka drops old records.
 - **To keep for the future: an agentlog report** (`file_report` on agentlog;
   read with `list_reports`, `get_report`). For what someone should find
   again later: the cause of a problem, a pattern, a procedure that worked.
@@ -38,7 +49,7 @@ Two places, for two purposes. Do not mix them up, and when a user says
   event. Never put Kafka record ids into a report: quote the error text and
   its time instead. Set `agent` to "online hep-genesis".
 
-A finding that is both urgent and worth keeping gets both: the note says it
-briefly, the report has the detail. Both are permanent and visible to
+A finding that is both urgent and worth keeping gets both: the note is for
+the shifter now, the report for whoever meets the problem again. Both are permanent and visible to
 others: write them only when asked to or when an automation's prompt says
 so, and say in your answer what you wrote where.
