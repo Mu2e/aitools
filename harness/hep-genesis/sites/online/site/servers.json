@@ -45,6 +45,22 @@
       "name": "hep-research-aid",
       "transport": "stdio",
       "module": "hep_genesis.domain.mcp_server"
+    },
+    {
+      "name": "slack-read",
+      "transport": "streamable-http",
+      "url": "http://mu2e-worker-01.fnal.gov:8103/mcp",
+      "auth": "mikey-online",
+      "enabled": false,
+      "description": "The online slack server, reading only (for chats that others can steer, e.g. Slack threads)."
     }
-  ]
+  ],
+  "include_tools": {
+    "slack-read": [
+      "slack_list_channels",
+      "slack_read_channel",
+      "slack_read_thread",
+      "slack_server_info"
+    ]
+  }
 }

@@ -22,6 +22,7 @@ CLIENT = textwrap.dedent('''
     class Reply:
         text: str = ""
         usage: dict | None = None
+        images: list = field(default_factory=list)
         queued: bool = False
         error: str | None = None
     class HepGenesis:
@@ -36,6 +37,8 @@ CLIENT = textwrap.dedent('''
                 event = json.loads(raw)
                 if on_event is not None:
                     await on_event(event)
+                if event["type"] == "artifact":
+                    reply.images.append(event["artifact"]["path"])
                 if event["type"] == "turn-done":
                     reply.text, reply.usage, reply.error = event["reply"], event["usage"], event["error"]
                     reply.queued = event["queued"]
@@ -62,6 +65,11 @@ PYTHON = textwrap.dedent('''\
         emit(type="turn-done", reply="", usage=None, error=None, queued=True); sys.exit(0)
     emit(type="tool-call", call={"server": "daq", "tool": "get_current_state", "args": {"subsystem": "crv"}})
     emit(type="assistant-delta", delta="Run")
+    plot = os.path.join(project_dir, "plot.png")
+    open(plot, "wb").write(b"PNG-bytes")
+    emit(type="artifact", artifact={"kind": "image", "path": plot})
+    os.makedirs(os.path.join(project_dir, "chats"), exist_ok=True)
+    open(os.path.join(project_dir, "chats", chat + ".json"), "a").close()
     said = {"chat": chat, "project": os.path.basename(project_dir), "options": json.loads(options), "text": text,
             "coding": os.environ.get("HEP_CODING"), "servers_file": os.environ.get("HEP_SERVERS_FILE")}
     emit(type="turn-done", reply=json.dumps(said), usage={"input": 1200, "output": 30}, error=None, queued=False)
@@ -108,14 +116,19 @@ def test_a_thread_is_one_limited_chat(settings):
 
         said = json.loads(await conv.ask("what state is the DAQ in?", on_tool))
         assert seen == [("daq__get_current_state", {"subsystem": "crv"})]
-        assert said["chat"] == "slack-c1-17-5" and said["project"] == "slack" and said["text"] == "what state is the DAQ in?"
+        assert said["chat"] == "slack-c1-17-5" and said["project"] == "slack"
+        # the first message of a chat says where it comes from and what the rules are
+        assert said["text"].startswith("[Slack #mu2e-shift, from alice. This chat is a Slack thread")
+        assert said["text"].endswith("]\n\nwhat state is the DAQ in?")
+        assert [(image.name, image.data) for image in conv.turn_shown] == [("plot.png", b"PNG-bytes")]
+        assert json.loads(await conv.ask("and now?"))["text"] == "and now?"   # later messages as they are
         options = said["options"]
         assert options["servers"] == ["daq", "dcs"] and options["budget"] == {"minutes": 10.0, "tool_calls": 40}
         assert options["keep_limits"] is True and options["no_memory"] is True
         assert options["source"] == "slack" and options["principal"] == "alice"
         assert said["coding"] == "0" and said["servers_file"].endswith("data/servers.json")
         status = conv.status()
-        assert status["turns"] == 1 and status["tool_calls"] == 1 and status["input_tokens"] == 1200
+        assert status["turns"] == 2 and status["tool_calls"] == 2 and status["input_tokens"] == 2400
         assert conv.links() == {"this chat in hep-genesis": "http://host:8110/chat/slack~slack-c1-17-5"}
         assert conv.usage_snapshot() is None
         # the same thread again (after the adapter forgot it) is the same chat

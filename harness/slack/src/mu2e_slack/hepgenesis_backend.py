@@ -30,9 +30,12 @@ Chosen with ``MU2E_SLACK_BACKEND=hep-genesis``. Environment (``mu2e-slack-bot
   MU2E_SLACK_HG_MINUTES     budget per message (default 10)
   MU2E_SLACK_HG_TOOL_CALLS  budget per message (default 40)
   MU2E_SLACK_HG_WEB_URL     the web UI's address, for !links
+  MU2E_SLACK_HG_RULES       a note put before the first message of a thread, in
+                            place of DEFAULT_RULES ("-" for none)
 
-Not offered (the adapter answers "not available with this bot"): !reset,
-!compact (long chats compact themselves) and !model.
+Images a tool returned and hep-genesis showed are posted to the thread (up to
+the adapter's limit). Not offered (the adapter answers "not available with
+this bot"): !reset, !compact (long chats compact themselves) and !model.
 """
 
 from __future__ import annotations
@@ -50,6 +53,24 @@ from typing import Any
 from .backend import Backend, Conversation, NotSupported, OnTool
 
 log = logging.getLogger(__name__)
+
+# Put before the first message of a thread: hep-genesis does not know by
+# itself that the chat comes from Slack, or who may be reading.
+DEFAULT_RULES = (
+    "This chat is a Slack thread; your answer is posted there for everyone in the channel. "
+    "Keep it short and plain, with the key numbers and where they come from. "
+    "Do not write anywhere else unless the person asks for it: no Slack posts of your own, "
+    "and an agent note or agentlog report only when the finding really matters to the shifters "
+    "beyond this thread; then say in your answer what you wrote where.")
+MAX_IMAGE_BYTES = 3_500_000
+
+
+class ShownImage:
+    """An image for the adapter to post after the answer (it reads .name and .data)."""
+
+    def __init__(self, name: str, data: bytes):
+        self.name = name
+        self.data = data
 
 
 class Settings:
@@ -71,6 +92,8 @@ class Settings:
         self.tool_calls = int(env.get("MU2E_SLACK_HG_TOOL_CALLS", "").strip() or 40)
         self.web_url = env.get("MU2E_SLACK_HG_WEB_URL", "").strip().rstrip("/")
         self.env_file = env.get("HEP_ENV_FILE", "").strip() or str(self.data / ".env")
+        rules = env.get("MU2E_SLACK_HG_RULES", "").strip()
+        self.rules = "" if rules == "-" else (rules or DEFAULT_RULES)
 
     @property
     def project_dir(self) -> Path:
@@ -130,6 +153,7 @@ class HepGenesisConversation(Conversation):
         self.input_tokens = 0
         self.output_tokens = 0
         self.last_error = ""
+        self.turn_shown: list[ShownImage] = []   # the adapter posts these after the answer
 
     async def ask(self, text: str, on_tool: OnTool | None = None) -> str:
         self.turns += 1
@@ -143,6 +167,13 @@ class HepGenesisConversation(Conversation):
                 name = "__".join(part for part in (call.get("server"), call.get("tool")) if part)
                 await on_tool(name or "tool", call.get("args") or {})
 
+        self.turn_shown = []
+        chat_file = self.settings.project_dir / "chats" / f"{self.chat}.json"
+        if self.settings.rules and not chat_file.exists():   # the first message of this chat
+            where = self.context.get("slack_channel")
+            who = self.context.get("user_name")
+            origin = "Slack" + (f" #{where}" if where and not self.context.get("is_dm") else "") + (f", from {who}" if who else "")
+            text = f"[{origin}. {self.settings.rules}]\n\n{text}"
         hep_genesis = self.client.HepGenesis(self.settings.python, env=self.settings.child_env())
         reply = await hep_genesis.ask(
             str(self.settings.project_dir), self.chat, text, on_event=on_event,
@@ -155,6 +186,14 @@ class HepGenesisConversation(Conversation):
         self.input_tokens += int(usage.get("input") or 0)
         self.output_tokens += int(usage.get("output") or 0)
         self.last_error = reply.error or ""
+        for path in getattr(reply, "images", None) or []:
+            try:
+                data = Path(path).read_bytes()
+            except OSError as exc:
+                log.warning("thread %s: image %s not read: %s", self.key, path, exc)
+                continue
+            if len(data) <= MAX_IMAGE_BYTES:
+                self.turn_shown.append(ShownImage(Path(path).name, data))
         if reply.error:
             log.warning("thread %s (chat %s): %s", self.key, self.chat, reply.error.splitlines()[-1][:300])
         if reply.queued:
