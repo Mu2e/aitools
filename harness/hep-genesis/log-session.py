@@ -14,6 +14,14 @@ and claude-code write; see ../usage/usage_record.py. interface is
 "hep-genesis". No user, no project or chat name, no content: session_id is
 a hash of the project folder and the chat.
 
+    LOG_INTERFACE_BY_SOURCE=1   interface also says where the chat was
+                 started, as the chat file records it: "hep-genesis/slack"
+                 (a Slack thread, through the Slack bot's hep-genesis
+                 backend), "hep-genesis/watchdog" (an automation);
+                 "hep-genesis" stays for the web UI and the command line.
+                 Off by default: the usage log service must know the names
+                 first (its USAGE_INTERFACES), or it refuses the records.
+
 Where it goes:
     LOG_OUTPUT   a jsonl file, one line per chat, rewritten in place
                  (default: <data folder>/log/usage.jsonl). Always written.
@@ -51,6 +59,21 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "usage")]
 import usage_record  # noqa: E402
 
 INTERFACE = "hep-genesis"
+# Sources of a chat (its file's origin.source) that get an interface name of
+# their own with LOG_INTERFACE_BY_SOURCE; the usage server lists the same names.
+SOURCE_INTERFACES = {"slack": "hep-genesis/slack", "watchdog": "hep-genesis/watchdog"}
+
+
+def chat_interface(project_dir: Path, chat: str) -> str:
+    """"hep-genesis", or with LOG_INTERFACE_BY_SOURCE the name for where the
+    chat was started. A chat file that cannot be read is plain hep-genesis."""
+    if os.environ.get("LOG_INTERFACE_BY_SOURCE", "").strip().lower() not in ("1", "true", "yes"):
+        return INTERFACE
+    try:
+        origin = json.loads((project_dir / "chats" / f"{chat}.json").read_text()).get("origin") or {}
+    except (OSError, ValueError, AttributeError):
+        return INTERFACE
+    return SOURCE_INTERFACES.get(str(origin.get("source") or ""), INTERFACE)
 PG_TABLE = os.environ.get("LOG_PG_TABLE", "usage.sessions")
 
 
@@ -104,7 +127,7 @@ def build_record(project_dir: Path, chat: str, turns: list[dict]) -> dict:
             tools[name] = tools.get(name, 0) + int(n or 0)
     last = turns[-1]
     return usage_record.make_record(
-        INTERFACE, f"{project_dir.resolve()}:{chat}",
+        chat_interface(project_dir, chat), f"{project_dir.resolve()}:{chat}",
         harness_version=harness_version(),
         session_created_at=_iso(min(t.get("started") or t.get("ts") for t in turns)),
         session_updated_at=_iso(max(t.get("ts") or 0 for t in turns)),
