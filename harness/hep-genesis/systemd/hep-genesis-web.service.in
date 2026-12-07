@@ -29,6 +29,9 @@ Environment=PYTHONUNBUFFERED=1
 # Usage accounting after every turn: counts only, to <data>/log/usage.jsonl,
 # and to Postgres when the .env sets LOG_PG_DSN (and KRB5CCNAME).
 Environment="HEP_TURN_HOOK=@DEPLOY_ROOT@/current/venv/bin/python @DEPLOY_ROOT@/current/usage/log-session.py"
+# The Mu2e skills into the service's workspace (as env.sh does for a shell).
+# '-': a failure costs the skills, not the service.
+ExecStartPre=-@DEPLOY_ROOT@/current/venv/bin/python @DEPLOY_ROOT@/current/harness/shared/link-skills.py @DATA_DIR@/workspace/skills --flat
 ExecStart=@DEPLOY_ROOT@/current/bin/hep-genesis-web --port @WEB_PORT@ @WEB_ARGS@
 TimeoutStopSec=15
 # Runs started from the UI are processes of their own: restarting the web

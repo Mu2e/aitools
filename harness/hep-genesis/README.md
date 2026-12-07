@@ -99,6 +99,18 @@ Then add it under **Servers → Add server** (name `mu2e-analysis`, transport
 
 **Connect** on its row lists its tools, or says why it could not start.
 
+## Skills
+
+hep-genesis gets the same Mu2e skills as Claude Code and goose: the folders
+of aitools `skills/` (less the pull-request ones `harness/shared/skills.conf`
+excludes), among them `dqm-alarm-investigation`, which the DQM alarm
+automation follows. Each release carries
+a read-only copy; every `. env.sh` (and the service units, before they start)
+links them into your workspace as `skills/<name>.md`. Your own skills, in
+`/exp/mu2e/app/users/$USER/skills/<name>/SKILL.md`, come first, and a file
+you put in the workspace's `skills/` yourself is never replaced. To change a
+Mu2e skill, change it in aitools.
+
 ## Automations
 
 An automation checks something on a schedule and starts a chat when a
@@ -118,6 +130,18 @@ not post.
 Add one to your own data folder with
 `hep-genesis-add-automation <project>/<name>.json`, then start it in the web
 UI under Automations, where its prompt and settings can be edited.
+
+### Other sites
+
+`install.sh --site <name>` puts the settings of `sites/<name>/` on top of
+`site/` and `automations/`. There is one, `online`, for the MC-2 machines:
+its `servers.json` reads the online registry on mu2e-worker-01 (daq, dcs,
+slack) next to the offline one, its context says what the online daq server
+offers and where findings go (agent notes, agentlog reports), and
+`daq/ots-errors.json` investigates each new group of OTS errors
+(`daq.ots_error_groups`, every minute) and answers with an agent note
+linked to them. The commands for a
+deployment from nothing: [sites/online/README.md](sites/online/README.md).
 
 ### What an automation file says
 

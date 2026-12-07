@@ -21,7 +21,7 @@ CREATE SCHEMA IF NOT EXISTS usage AUTHORIZATION admin_role;
 
 CREATE TABLE IF NOT EXISTS usage.sessions (
     session_id          TEXT        NOT NULL,
-    interface           TEXT        NOT NULL,   -- slack | goose | claude-code
+    interface           TEXT        NOT NULL,   -- slack | goose | claude-code | hep-genesis[/slack|/watchdog]
     harness_version     TEXT,                   -- aitools commit of the harness
     host                TEXT,
     logged_at           TIMESTAMPTZ NOT NULL,   -- when this row was written
