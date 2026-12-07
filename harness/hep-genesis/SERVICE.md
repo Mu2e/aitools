@@ -72,7 +72,7 @@ loginctl enable-linger                            # once per account
 
 # put the automations in place, then start the one service that runs them all
 export HEP_PROJECTS_DIR=$D/projects
-$I/current/bin/hep-genesis-add-automation dqm-alarm/dqm-alarms.json
+$I/current/bin/hep-genesis-add-automation offline-dqm/offline-dqm-alarms.json
 systemctl --user enable --now hep-genesis-automations
 ```
 

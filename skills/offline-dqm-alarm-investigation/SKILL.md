@@ -1,12 +1,17 @@
 ---
-name: dqm-alarm-investigation
-description: Investigate a Mu2e DQM alarm episode (new, or back with changed values) with the dqm, runs and ecl tools and write a shifter report.
+name: offline-dqm-alarm-investigation
+description: Offline DQM - investigate a Mu2e offline DQM alarm episode (the dqm server's evaluator alarms on Query Engine metrics, new or back with changed values) with the dqm, runs and ecl tools and write a shifter report. Not for live data from the running DAQ (online-dqm-check).
 ---
 
-# Investigating a DQM alarm
+# Investigating an Offline DQM alarm
 
-You were started by a DQM alarm automation, or a shifter asked about an
-alarm. The alarm's episode (an `aid`, from `list_alarms`) is in the request.
+Offline DQM: metrics the DQM evaluator computes from processed data (the
+`dqm` server, Query Engine) and the alarms it raises on them, mostly once a
+day. Live data quality of the running DAQ is Online DQM, another skill:
+online-dqm-check.
+
+You were started by the Offline DQM alarm automation, or a shifter asked
+about an alarm. The alarm's episode (an `aid`, from `list_alarms`) is in the request.
 Gather the evidence first, then write the report once.
 
 - This needs the `dqm` server's tools. Without `get_alarm_causes` among your

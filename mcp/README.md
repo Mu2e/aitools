@@ -31,7 +31,7 @@ This directory contains MCP server source projects only.
   - Own registry output target (in shared deploy tree):
     - `<deploy-root>/sim-epochs/registry/mcp-servers.json`
 - `dqm/`
-  - Source for the DQM Query Engine read-only MCP server.
+  - Source for the Offline DQM read-only MCP server (Query Engine).
   - Own install script: `dqm/scripts/install.sh`
   - Own registry output target (in shared deploy tree):
     - `<deploy-root>/dqm/registry/mcp-servers.json`

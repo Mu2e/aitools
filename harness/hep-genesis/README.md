@@ -103,8 +103,8 @@ Then add it under **Servers → Add server** (name `mu2e-analysis`, transport
 
 hep-genesis gets the same Mu2e skills as Claude Code and goose: the folders
 of aitools `skills/` (less the pull-request ones `harness/shared/skills.conf`
-excludes), among them `dqm-alarm-investigation`, which the DQM alarm
-automation follows. Each release carries
+excludes), among them `offline-dqm-alarm-investigation`, which the Offline DQM
+alarm automation follows, and `online-dqm-check` for Online DQM. Each release carries
 a read-only copy; every `. env.sh` (and the service units, before they start)
 links them into your workspace as `skills/<name>.md`. Your own skills, in
 `/exp/mu2e/app/users/$USER/skills/<name>/SKILL.md`, come first, and a file
@@ -118,7 +118,7 @@ condition is met. Two templates come with the harness:
 
 | Template | Checks | Fires | Starts |
 |---|---|---|---|
-| `dqm-alarm/dqm-alarms.json` | `dqm.list_alarms` (open), every 5 min | a new alarm, or a change of an alarm's level | a quick chat that investigates it with dqm, runs, ecl, kb |
+| `offline-dqm/offline-dqm-alarms.json` | Offline DQM: `dqm.list_alarms` (open), every 5 min | a new alarm, or a change of an alarm's level | a quick chat that investigates it with dqm, runs, ecl, kb |
 | `docdb-digest/docdb-daily.json` | the clock | every day at 08:00 | a quick chat that writes a digest of the last day's DocDB documents (kb) |
 
 Add one to your own data folder with
@@ -128,7 +128,7 @@ UI under Automations, where its prompt and settings can be edited.
 ### What an automation file says
 
 Three things: what to check, when that triggers, and the action then taken.
-The DQM template without its prompt:
+The Offline DQM template without its prompt:
 
 ```json
 {
@@ -137,7 +137,7 @@ The DQM template without its prompt:
   "trigger": {"type": "list", "id": "aid", "changes": ["level"]},
   "action":  {"servers": ["dqm", "runs", "ecl", "kb"],
               "budget": {"minutes": 15, "tool_calls": 25, "tokens": 400000},
-              "prompt": "A DQM alarm needs a look: {title} ..."}
+              "prompt": "An Offline DQM alarm needs a look: {title} ..."}
 }
 ```
 

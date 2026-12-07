@@ -60,7 +60,11 @@ current DAQ state, say so and suggest the OTS interface.
 - `kb_research` runs a multi-minute agent on the server; use it only when the
   user asks for a thorough survey.
 
-## Data quality (DQM) [dqm]
+## Offline DQM [dqm]
+
+Offline DQM is data quality from processed data: metrics the DQM evaluator
+computes (mostly once a day) and the alarms it raises on them, read with the
+`dqm` server. It is not the live state of the detector: that is Online DQM.
 
 - What is alarming now: `list_alarms` with `open_only=true`, then
   `get_alarm_causes` for exactly which runs and metrics fired. An alarm's
@@ -69,8 +73,16 @@ current DAQ state, say so and suggest the OTS interface.
   `list_values`, then `query_metrics` with both `sid` and `vid`;
   `metric_table="limits"` gives the allowed range. For long timelines pass
   `summarize=true` or `downsample_to` rather than paging.
-- There is no DQM plotting tool. For DQM plots give the DQM timeline viewer,
+- There is no Offline DQM plotting tool. For plots give the DQM timeline viewer,
   https://mu2e-exp.fnal.gov/computing/ops/dqm/timeline/ (Fermilab SSO login).
+
+## Online DQM [dcs]
+
+Online DQM is the live data quality of the running DAQ: the scalar
+metrics the online art DQM jobs send to Graphite (CRV error counters and
+digis per FEB, calorimeter CaloFilterDQM), read with `dcs_graphite_get`.
+For a question about it, load the skill `online-dqm-check` first. Say which
+of the two you mean when you report data quality: Offline DQM or Online DQM.
 
 ## Past runs [runs]
 
@@ -92,9 +104,9 @@ current DAQ state, say so and suggest the OTS interface.
 ## Questions that span systems [runs, ecl, dqm]
 
 Use the sources that are connected:
-- "Is something wrong right now?": open DQM alarms and the latest logbook
-  entries.
-- "Was run N good?" or "what happened in run N?": the run database, DQM
+- "Is something wrong right now?": open Offline DQM alarms and the latest
+  logbook entries (and Online DQM, when it is connected).
+- "Was run N good?" or "what happened in run N?": the run database, Offline DQM
   alarm causes for that run, and logbook entries for that run or its time.
 - Don't query systems a single-topic question doesn't involve. If two
   sources disagree, report both rather than picking one.

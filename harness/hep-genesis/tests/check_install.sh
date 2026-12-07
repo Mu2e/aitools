@@ -11,7 +11,7 @@ fails=0
 ok() { echo "ok    $*"; }
 bad() { echo "FAIL  $*"; fails=$((fails + 1)); }
 
-skill="$cur/skills/dqm-alarm-investigation/SKILL.md"
+skill="$cur/skills/offline-dqm-alarm-investigation/SKILL.md"
 [[ -f "$skill" ]] && ok "release has $skill" || bad "no $skill"
 [[ -f "$skill" && ! -w "$skill" ]] && ok "skill files are read-only" || bad "skill files are writable (or missing)"
 [[ -f "$cur/harness/shared/link-skills.py" && -f "$cur/harness/shared/skills.conf" ]] \
@@ -24,7 +24,7 @@ trap 'chmod -R u+w "$data" 2>/dev/null; rm -rf "$data"' EXIT
   export HG_DATA_DIR="$data" HEP_GENESIS_ROOT="$dest"
   err="$(source "$cur/env.sh" 2>&1 >/dev/null)"
   ws="$data/workspace/skills"
-  [[ -L "$ws/dqm-alarm-investigation.md" ]] && ok "env.sh linked the skills into $ws" || bad "no link $ws/dqm-alarm-investigation.md (stderr: $err)"
+  [[ -L "$ws/offline-dqm-alarm-investigation.md" ]] && ok "env.sh linked the skills into $ws" || bad "no link $ws/offline-dqm-alarm-investigation.md (stderr: $err)"
   n="$(HEP_WORKSPACE_DIR="$data/workspace" "$cur/venv/bin/python" -c 'from hep_genesis.agent import workspace; print(len(workspace.workspace_skills()))')"
   [[ "$n" -ge 18 ]] && ok "hep-genesis reads $n skills" || bad "hep-genesis reads $n skills, not >= 18"
   err="$(source "$cur/env.sh" 2>&1 >/dev/null)"

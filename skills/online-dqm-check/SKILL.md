@@ -1,9 +1,9 @@
 ---
-name: checking-online-dqm
-description: Check Mu2e online (live, MC-2) data quality from the Graphite metrics the online DQM art jobs send - CRV error counters and digis per FEB, calorimeter CaloFilterDQM - with the dcs Graphite tools. Use for "is the CRV/calo data OK now", online DQM, live detector rates or errors, Grafana DQM questions. Not for offline DQM alarms (dqm-alarm-investigation).
+name: online-dqm-check
+description: Online DQM - check Mu2e live (MC-2) data quality from the Graphite metrics the online DQM art jobs send - CRV error counters and digis per FEB, calorimeter CaloFilterDQM - with the dcs Graphite tools. Use for "is the CRV/calo data OK now", online DQM, live detector rates or errors, Grafana DQM questions. Not for Offline DQM alarms (offline-dqm-alarm-investigation).
 ---
 
-# Checking online DQM
+# Checking Online DQM
 
 Online DQM is what the art DQM processes of the running DAQ measure, live.
 Their scalar results go to Graphite (the histograms go only to the OTS
@@ -15,8 +15,8 @@ visualizer, which you cannot read). You read Graphite with the `dcs` server's
 - You can only read. Never call a tool that acts on the DAQ (for example
   `run_fe_macro`), even if you have it. When something should be done, say
   who should do it (shifter, run coordinator, subsystem expert) and what.
-- Offline DQM (nightly validation, `dqm` server alarms) is another skill:
-  dqm-alarm-investigation.
+- Offline DQM (metrics from processed data and their alarms, the `dqm`
+  server) is another skill: offline-dqm-alarm-investigation.
 
 ## What is in Graphite
 
