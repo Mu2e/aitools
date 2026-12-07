@@ -58,7 +58,7 @@ systemctl --user restart hep-genesis-automations hep-genesis-web
 |---|---|---|
 | `dqm-alarm/dqm-alarms` | a new or worse DQM alarm | looks into it (as offline) |
 | `daq/ots-errors` | a new group of OTS errors (`ots_error_groups`) | finds the cause and posts one agent note for the shifter, linked to the errors |
-| `daq-digest/daq-daily` | every day at 08:00 | a short summary of the last 24 hours of data taking (runs, errors, logbook), posted to #mu2e-shift |
+| `daq-digest/daq-daily` | every day at 07:45 | a short summary of the last 24 hours of data taking (runs, errors, logbook), posted to #mu2e-shift |
 
 An automation already in the data folder is left alone by
 `hep-genesis-add-automation` (`--force` replaces it); its file in
