@@ -1,7 +1,7 @@
 {
   "trigger": {
     "type": "time",
-    "at": "08:00"
+    "at": "07:45"
   },
   "action": {
     "servers": [
