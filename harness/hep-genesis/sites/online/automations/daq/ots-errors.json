@@ -21,7 +21,7 @@
     "gone_after_s": 3600
   },
   "action": {
-    "max_per_hour": 6,
+    "max_per_hour": 12,
     "servers": [
       "daq",
       "dcs",
