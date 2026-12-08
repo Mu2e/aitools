@@ -76,11 +76,12 @@ computes (mostly once a day) and the alarms it raises on them, read with the
 - There is no Offline DQM plotting tool. For plots give the DQM timeline viewer,
   https://mu2e-exp.fnal.gov/computing/ops/dqm/timeline/ (Fermilab SSO login).
 
-## Online DQM [dcs]
+## Online DQM [dcs, online-dqm-histos]
 
-Online DQM is the live data quality of the running DAQ: the scalar
-metrics the online art DQM jobs send to Graphite (CRV error counters and
-digis per FEB, calorimeter CaloFilterDQM), read with `dcs_graphite_get`.
+Online DQM is the data quality of the running DAQ: the scalar metrics the
+online art DQM jobs send to Graphite (CRV error counters and digis per FEB,
+calorimeter CaloFilterDQM), read with `dcs_graphite_get`, and the histograms
+they write for each finished run, shown as plots with `plot_histogram`.
 For a question about it, load the skill `online-dqm-check` first. Say which
 of the two you mean when you report data quality: Offline DQM or Online DQM.
 

@@ -1,17 +1,22 @@
 ---
 name: online-dqm-check
-description: Online DQM - check Mu2e live (MC-2) data quality from the Graphite metrics the online DQM art jobs send - CRV error counters and digis per FEB, calorimeter CaloFilterDQM - with the dcs Graphite tools. Use for "is the CRV/calo data OK now", online DQM, live detector rates or errors, Grafana DQM questions. Not for Offline DQM alarms (offline-dqm-alarm-investigation).
+description: Online DQM - check Mu2e live (MC-2) data quality from the Graphite metrics the online DQM art jobs send (CRV error counters and digis per FEB, calorimeter CaloFilterDQM) and show their per-run histograms as plots (online-dqm-histos). Use for "show me the CRV hit map", "is the CRV/calo data OK now", online DQM, live detector rates or errors, Grafana DQM questions. Not for Offline DQM alarms (offline-dqm-alarm-investigation).
 ---
 
 # Checking Online DQM
 
-Online DQM is what the art DQM processes of the running DAQ measure, live.
-Their scalar results go to Graphite (the histograms go only to the OTS
-visualizer, which you cannot read). You read Graphite with the `dcs` server's
-`dcs_graphite_find` and `dcs_graphite_get`.
+Online DQM is what the art DQM processes of the running DAQ measure. Two
+sources, both read-only:
+- **Metrics, live:** scalars in Graphite, with the `dcs` server's
+  `dcs_graphite_find` and `dcs_graphite_get`.
+- **Histograms, per run:** the ROOT file each run's DQM jobs write when the
+  run ends, with the `online-dqm-histos` server (`list_runs`,
+  `list_histograms`, `get_histogram`, `plot_histogram`). See "Histograms and
+  plots" below.
 
-- Without `dcs_graphite_get` among your tools, say in one line that online
-  DQM is not reachable from here and stop.
+- With neither `dcs_graphite_get` nor `plot_histogram` among your tools, say
+  in one line that Online DQM is not reachable from here and stop. With only
+  one of them, use it and say the other is not connected.
 - You can only read. Never call a tool that acts on the DAQ (for example
   `run_fe_macro`), even if you have it. When something should be done, say
   who should do it (shifter, run coordinator, subsystem expert) and what.
@@ -78,6 +83,30 @@ can change.
    min, max, mean) and only set `include_points` with `max_points` of 100 or
    less when the shape over time matters. Several FEBs fit in one call with a
    glob (`crvdqm.Online_Monitor.CRV.FEB*.DigisPerEvent`).
+
+## Histograms and plots
+
+The DQM jobs write `Mu2eHistos_Run<N>.root` when a run ends, so there is a
+file for every finished run and none for the run in progress (for that, use
+the Graphite metrics above, or the OTS visualizer). A run that wrote no
+histograms is listed with `empty: true`.
+
+1. Which run: leave `run` out for the newest run with histograms, or
+   `list_runs` to pick one. Say which run the plot is from.
+2. Which histogram: `list_histograms` with `contains` ("crv", "shifter",
+   "occupancy"). `Mu2eHistos/CaloDQM/Shifter` holds the calorimeter plots
+   meant for shifters; `crv/h2_channels` is the CRV hit map, `crv/h1_channels`
+   channel occupancy, `crv/status/*` link and ROC status bits.
+3. Show it: `plot_histogram`. The user sees the image in the chat; you get
+   its numbers as text (entries, mean, empty bins, highest bins or cells).
+   Describe the plot from those numbers, not from guessing what it looks like.
+   Add `log_scale` for occupancies and maps with a large range.
+4. Is it normal? Pass `reference_run`: an earlier good run of the same kind
+   (from `list_runs`, or one the shifter names). The reply adds a shape
+   comparison (chi2/ndf of the normalised shapes, the largest difference):
+   a hint of where to look, not a verdict.
+5. `entries: 0` means that histogram is empty in that run (the subsystem was
+   not read out, or that monitor was off): say so, it is not a server error.
 
 ## Answer
 
