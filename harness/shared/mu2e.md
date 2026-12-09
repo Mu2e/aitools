@@ -53,9 +53,10 @@ grid, not on an interactive machine.
 
 ## MCP servers and skills
 
-You have MCP servers for Mu2e data: the run database, data quality (DQM),
-the logbook (ECL), the data catalog (metacat), the knowledge base (DocDB),
-persistent memory, and the physics literature. Each describes its own tools.
+You have MCP servers for Mu2e data: the run database, data quality from
+processed data (Offline DQM), the logbook (ECL), the data catalog
+(metacat), the knowledge base (DocDB), persistent memory, and the physics
+literature. Each describes its own tools.
 - Use them first. When a server can answer a question, call it, and do not
   reach for a command-line tool (`metacat`, `samweb`, `runTool`, `curl`, a
   script of your own) or the web for the same thing. Go to the command line
