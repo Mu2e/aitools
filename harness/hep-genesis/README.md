@@ -118,7 +118,7 @@ condition is met. Two templates come with the harness:
 
 | Template | Checks | Fires | Starts |
 |---|---|---|---|
-| `offline-dqm/offline-dqm-alarms.json` | Offline DQM: `dqm.list_alarms` (open), every 5 min | a new alarm, or a change of an alarm's level | a quick chat that investigates it with dqm, runs, ecl, kb |
+| `offline-dqm/offline-dqm-alarms.json` | Offline DQM: `dqm.list_alarms` (open), every 5 min | a new alarm, or a change of an alarm's level | a quick chat that investigates it with dqm, dqm-assistant, runs, ecl, kb |
 | `docdb-digest/docdb-daily.json` | the clock | Tuesday to Saturday at 08:00 | a quick chat that writes a short digest of the day before, by topic: DocDB (kb), with the logbook, runs and data quality where they add something, and posts it to a Slack channel |
 | `docdb-digest/docdb-weekly.json` | the clock | Monday at 08:00 | the same for the week Monday to Sunday: one short post on where things stand, and up to three replies in its thread for what is worth more |
 
@@ -141,7 +141,7 @@ The Offline DQM template without its prompt:
   "every_s": 300,
   "check":   {"server": "dqm", "tool": "list_alarms", "args": {"open_only": true, "limit": 100}},
   "trigger": {"type": "list", "id": "aid", "changes": ["level"]},
-  "action":  {"servers": ["dqm", "runs", "ecl", "kb"],
+  "action":  {"servers": ["dqm", "dqm-assistant", "runs", "ecl", "kb"],
               "budget": {"minutes": 15, "tool_calls": 25, "tokens": 400000},
               "prompt": "An Offline DQM alarm needs a look: {title} ..."}
 }

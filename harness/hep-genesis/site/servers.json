@@ -26,6 +26,9 @@
     "runs": true,
     "memory": true
   },
+  "timeouts": {
+    "dqm-assistant": 600
+  },
   "servers": [
     {
       "name": "hep-research-aid",
