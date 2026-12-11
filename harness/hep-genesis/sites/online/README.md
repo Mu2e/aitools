@@ -58,7 +58,7 @@ systemctl --user restart hep-genesis-automations hep-genesis-web
 |---|---|---|
 | `dqm-alarm/dqm-alarms` | a new or worse DQM alarm | looks into it (as offline) |
 | `daq/ots-errors` | a new group of OTS errors (`ots_error_groups`) | finds the cause and posts one agent note for the shifter, linked to the errors |
-| `daq/shift-alarms` | a new shift alarm (`shift_alarms`: run error, lost process, no data) | investigates and posts an agent note; 5 minutes later pings the shifter on duty in Slack unless someone already acted or the agent says no one is needed |
+| `daq/shift-alarms` | a new shift alarm (`shift_alarms`: run error, lost process, no data) | investigates and posts an agent note; 5 minutes later pings the shifter on duty in Slack, unless a state-machine transition appeared after the alarm's last problem or the agent says no one is needed |
 | `daq-digest/daq-daily` | every day at 07:45 | a short summary of the last 24 hours of data taking (runs, errors, logbook), posted to #mu2e-shift |
 
 An automation already in the data folder is left alone by
@@ -77,8 +77,9 @@ UI's Automations panel, and is read again without a restart.
 
 - **`shift-alarms`**: the investigation chat has no Slack access; the watch
   itself pings the shifter on duty (`ecl_current_shifter`) through the
-  `escalate` block, 5 minutes after the alarm, unless a run transition
-  happened meanwhile or the agent ended with `PAGE: no`. The online `slack`
+  `escalate` block, 5 minutes after the alarm, unless a state-machine
+  transition (by anyone) appears in the actions stream after the alarm's last
+  problem, or the agent ended with `PAGE: no`. The online `slack`
   server needs `SLACK_MCP_NOTIFY_CHANNELS=mu2e-shift` and `mu2e-shift` in
   `SLACK_MCP_POST_CHANNELS` too (notify posts through the post allowlist),
   and the Slack app needs the scope `users:read.email`. Run it with
@@ -86,3 +87,5 @@ UI's Automations panel, and is read again without a restart.
   `shift_alarms` tool (daqpy PR) and a hep-genesis that knows `escalate`. The
   daq MCP service's `DAQPY_WATCHDOG_DIR` must not be shared with a running
   watchdog daemon.
+  Open: check during the dry-run week whether automatic transitions appear in
+  the actions stream; if they do, narrow the check by user.
