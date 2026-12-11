@@ -3,9 +3,7 @@
   "check": {
     "server": "daq",
     "tool": "shift_alarms",
-    "args": {
-      "since": "30m"
-    }
+    "args": {}
   },
   "trigger": {
     "type": "list",
