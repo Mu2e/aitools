@@ -58,6 +58,7 @@ systemctl --user restart hep-genesis-automations hep-genesis-web
 |---|---|---|
 | `dqm-alarm/dqm-alarms` | a new or worse DQM alarm | looks into it (as offline) |
 | `daq/ots-errors` | a new group of OTS errors (`ots_error_groups`) | finds the cause and posts one agent note for the shifter, linked to the errors |
+| `daq/shift-alarms` | a new shift alarm (`shift_alarms`: run error, lost process, no data) | investigates and posts an agent note; 5 minutes later pings the shifter on duty in Slack unless someone already acted or the agent says no one is needed |
 | `daq-digest/daq-daily` | every day at 07:45 | a short summary of the last 24 hours of data taking (runs, errors, logbook), posted to #mu2e-shift |
 
 An automation already in the data folder is left alone by
@@ -73,3 +74,15 @@ UI's Automations panel, and is read again without a restart.
   group without an investigation, hep-genesis itself posts an agent note that
   says so. This needs a hep-genesis that knows `if_skipped`; an older one
   ignores the entry.
+
+- **`shift-alarms`**: the investigation chat has no Slack access; the watch
+  itself pings the shifter on duty (`ecl_current_shifter`) through the
+  `escalate` block, 5 minutes after the alarm, unless a run transition
+  happened meanwhile or the agent ended with `PAGE: no`. The online `slack`
+  server needs `SLACK_MCP_NOTIFY_CHANNELS=mu2e-shift` and `mu2e-shift` in
+  `SLACK_MCP_POST_CHANNELS` too (notify posts through the post allowlist),
+  and the Slack app needs the scope `users:read.email`. Run it with
+  `SLACK_MCP_POST_DRY_RUN=1` for the first week. It needs the daq server's
+  `shift_alarms` tool (daqpy PR) and a hep-genesis that knows `escalate`. The
+  daq MCP service's `DAQPY_WATCHDOG_DIR` must not be shared with a running
+  watchdog daemon.
