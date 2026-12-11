@@ -690,9 +690,10 @@ def _post(channel: str, text: str, thread_ts: str | None = None, mention: str | 
 
 def notify(channel: str, text: str, email: str | None = None, thread_ts: str | None = None) -> dict[str, Any]:
     """slack_post_message that @mentions the one person with this email."""
-    if (channel or "").strip().lstrip("#") not in notify_allowlist():
+    usable = [c for c in notify_allowlist() if c in post_allowlist()]
+    if (channel or "").strip().lstrip("#") not in usable:
         raise ValueError(f"slack_notify does not post to #{(channel or '').strip().lstrip('#')}; "
-                         f"it is for: {', '.join('#' + c for c in notify_allowlist()) or '(none)'}")
+                         f"it is for: {', '.join('#' + c for c in usable) or '(none)'}")
     uid = name = problem = None
     if email and email.strip():
         try:
@@ -710,7 +711,15 @@ def _register_notify() -> bool:
     """Offer slack_notify, when an operator named channels for it. It posts
     through the same lists and limits as slack_post_message, so the channels
     must be in SLACK_MCP_POST_CHANNELS too."""
-    names = notify_allowlist()
+    wanted = notify_allowlist()
+    if not wanted:
+        return False
+    postable = post_allowlist()
+    names = [c for c in wanted if c in postable]
+    for c in wanted:
+        if c not in postable:
+            LOGGER.error("SLACK_MCP_NOTIFY_CHANNELS lists #%s but SLACK_MCP_POST_CHANNELS does not; "
+                         "slack_notify will not post there", c)
     if not names:
         return False
     run = _wrap(notify)
@@ -864,7 +873,8 @@ def http_post_refusal() -> str:
     if not post_allowlist() and not notify_allowlist():
         return ""
     if os.environ.get("SLACK_MCP_POST_OVER_HTTP", "").strip().lower() not in ("1", "true", "yes"):
-        return ("SLACK_MCP_POST_CHANNELS is set; posting is offered over stdio only (--transport stdio). "
+        setting = "SLACK_MCP_POST_CHANNELS" if post_allowlist() else "SLACK_MCP_NOTIFY_CHANNELS"
+        return (f"{setting} is set; posting is offered over stdio only (--transport stdio). "
                 "Unset it for the HTTP server, or set SLACK_MCP_POST_OVER_HTTP=1 if every key holder "
                 "of this server may post.")
     if not mcp.settings.auth:

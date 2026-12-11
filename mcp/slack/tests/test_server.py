@@ -487,3 +487,33 @@ def test_notify_refuses_other_channels(notifier, monkeypatch):
     monkeypatch.setenv("SLACK_MCP_POST_CHANNELS", "mu2e-shift,test_llm")
     with pytest.raises(ValueError):
         S.notify("test_llm", "x", email="gkim1@fnal.gov")
+
+
+def test_notify_only_on_channels_it_can_post_to(monkeypatch, caplog):
+    monkeypatch.setenv("SLACK_MCP_POST_CHANNELS", "mu2e-shift,test_llm")
+    monkeypatch.setenv("SLACK_MCP_NOTIFY_CHANNELS", "mu2e-shift,other,test_llm")
+    S.mcp._tool_manager._tools.pop("slack_notify", None)
+    with caplog.at_level("ERROR", logger="slack_mcp"):
+        assert S._register_notify() is True
+    assert "other" in caplog.text and "SLACK_MCP_POST_CHANNELS" in caplog.text
+    schema = S.mcp._tool_manager.get_tool("slack_notify").parameters
+    assert schema["properties"]["channel"]["enum"] == ["mu2e-shift", "test_llm"]
+
+
+def test_notify_only_config_offers_no_tool(monkeypatch, caplog):
+    monkeypatch.delenv("SLACK_MCP_POST_CHANNELS", raising=False)
+    monkeypatch.setenv("SLACK_MCP_NOTIFY_CHANNELS", "mu2e-shift")
+    S.mcp._tool_manager._tools.pop("slack_notify", None)
+    with caplog.at_level("ERROR", logger="slack_mcp"):
+        assert S._register_notify() is False
+    assert "mu2e-shift" in caplog.text
+    assert S.mcp._tool_manager.get_tool("slack_notify") is None
+
+
+def test_http_refusal_names_the_notify_variable(monkeypatch):
+    monkeypatch.delenv("SLACK_MCP_POST_CHANNELS", raising=False)
+    monkeypatch.delenv("SLACK_MCP_POST_OVER_HTTP", raising=False)
+    monkeypatch.setenv("SLACK_MCP_NOTIFY_CHANNELS", "mu2e-shift")
+    assert "SLACK_MCP_NOTIFY_CHANNELS" in S.http_post_refusal()
+    monkeypatch.setenv("SLACK_MCP_POST_CHANNELS", "mu2e-shift")
+    assert "SLACK_MCP_POST_CHANNELS" in S.http_post_refusal()
