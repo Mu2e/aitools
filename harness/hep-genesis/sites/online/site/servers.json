@@ -53,6 +53,14 @@
       "auth": "mikey-online",
       "enabled": false,
       "description": "The online slack server, reading only (for chats that others can steer, e.g. Slack threads)."
+    },
+    {
+      "name": "slack-notify",
+      "transport": "streamable-http",
+      "url": "http://mu2e-worker-01.fnal.gov:8103/mcp",
+      "auth": "mikey-online",
+      "enabled": false,
+      "description": "The online slack server, slack_notify only: for the shift-alarms watch, never for chats (a watch loads it although it is disabled)."
     }
   ],
   "include_tools": {
@@ -61,6 +69,16 @@
       "slack_read_channel",
       "slack_read_thread",
       "slack_server_info"
+    ],
+    "slack": [
+      "slack_list_channels",
+      "slack_read_channel",
+      "slack_read_thread",
+      "slack_server_info",
+      "slack_post_message"
+    ],
+    "slack-notify": [
+      "slack_notify"
     ]
   }
 }

@@ -34,7 +34,7 @@ cp $B/hg/current/site/env.template $D/.env && chmod 600 $D/.env
 $B/hg/current/systemd/install-unit.sh --data-dir $D --env-file $D/.env \
     --home $HOME --web-port 8110 --web-no-token --this-host-only \
     --web-host 0.0.0.0 --web-allow 131.225.245.0/24
-for one in dqm-alarm/dqm-alarms.json daq/ots-errors.json daq-digest/daq-daily.json; do
+for one in dqm-alarm/dqm-alarms.json daq/ots-errors.json daq/shift-alarms.json daq-digest/daq-daily.json; do
   HEP_PROJECTS_DIR=$D/projects $B/hg/current/bin/hep-genesis-add-automation $one
 done
 systemctl --user enable hep-genesis-automations hep-genesis-web
@@ -79,13 +79,30 @@ UI's Automations panel, and is read again without a restart.
   itself pings the shifter on duty (`ecl_current_shifter`) through the
   `escalate` block, 5 minutes after the alarm, unless a state-machine
   transition (by anyone) appears in the actions stream after the alarm's last
-  problem, or the agent ended with `PAGE: no`. The online `slack`
-  server needs `SLACK_MCP_NOTIFY_CHANNELS=mu2e-shift` and `mu2e-shift` in
-  `SLACK_MCP_POST_CHANNELS` too (notify posts through the post allowlist),
-  and the Slack app needs the scope `users:read.email`. Run it with
-  `SLACK_MCP_POST_DRY_RUN=1` for the first week. It needs the daq server's
-  `shift_alarms` tool (daqpy PR) and a hep-genesis that knows `escalate`. The
-  daq MCP service's `DAQPY_WATCHDOG_DIR` must not be shared with a running
-  watchdog daemon.
+  problem, or the agent ended with `PAGE: no`. Needs:
+  - `daq/shift-alarms.json` in the install loop above (it is there), so
+    `hep-genesis-add-automation daq/shift-alarms.json` has run, and the daq
+    server's `shift_alarms` tool (daqpy PR) and a hep-genesis that knows
+    `escalate`. The daq MCP service's `DAQPY_WATCHDOG_DIR` must not be shared
+    with a running watchdog daemon.
+  - The `ecl` server comes from the mu2eaigpvm01 registry (production,
+    Mu2e/aitools main). Until an ecl-mcp with `ecl_current_shifter` is
+    deployed there, the watch does not start (`escalate.who` resolves no
+    tool).
+  - `slack_notify` reaches the watch only through the `slack-notify` entry of
+    `site/servers.json` (disabled for chats, `include_tools` is
+    `slack_notify`); the shared `slack` entry does not offer it, so no chat
+    can ping anyone. Both entries point to the same online slack server, which
+    needs `SLACK_MCP_NOTIFY_CHANNELS=mu2e-shift` and `mu2e-shift` in
+    `SLACK_MCP_POST_CHANNELS` too (notify only posts to channels that are
+    also post channels), and the Slack app needs the scope
+    `users:read.email`.
+  - `SLACK_MCP_POST_DRY_RUN=1` (for the first week) is a setting of the whole
+    server process: if the digest and the pings share it, the `daq-daily`
+    digest is also not posted that week. To keep the digest going, run a
+    separate slack server instance for the dry run and point the
+    `slack-notify` entry's URL at it.
+  - `SLACK_MCP_POST_PER_HOUR` (5 by default) is shared with the digest, and
+    thread replies count; consider raising it.
   Open: check during the dry-run week whether automatic transitions appear in
   the actions stream; if they do, narrow the check by user.
