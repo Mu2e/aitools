@@ -113,6 +113,7 @@ post list this server never posts with it. Scopes by use case for all our Slack 
 | `SLACK_BOT_TOKEN` | bot token (required) |
 | `SLACK_MCP_CHANNELS` | comma-separated channel names (no `#`) or ids — the allowlist (required, unless the copy only posts) |
 | `SLACK_MCP_POST_CHANNELS` | channels that can be posted to; empty (default) = no post tool. stdio only, unless the next one is set |
+| `SLACK_MCP_NOTIFY_CHANNELS` | channels `slack_notify` may post to (also list them in `SLACK_MCP_POST_CHANNELS`); empty (default) = no such tool. It posts like `slack_post_message` but @mentions one person found by email, so the Slack app needs the `users:read.email` scope. Same HTTP rule as posting |
 | `SLACK_MCP_POST_OVER_HTTP` | `1`: also offer the post tool over HTTP, to every key holder; needs `MIKEY_KEYS_FILE` |
 | `SLACK_MCP_POST_MAX_CHARS` / `SLACK_MCP_POST_PER_HOUR` | limits of a post, default 12000 characters and 5 an hour |
 | `SLACK_MCP_POST_FOOTER` | the line under every post; default "_AI-generated; may contain mistakes._", empty = none |

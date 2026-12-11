@@ -48,6 +48,12 @@ def test_permalink():
 
 # -- reader with a fake client -------------------------------------------
 
+class _SlackError(Exception):
+    def __init__(self, error, needed=None):
+        super().__init__(error)
+        self.response = {"error": error, **({"needed": needed} if needed else {})}
+
+
 class FakeClient:
     def __init__(self):
         self.calls = []
@@ -75,6 +81,14 @@ class FakeClient:
 
     def users_info(self, user):
         return {"user": {"real_name": {"U1": "Alice", "U2": "Bob"}[user]}}
+
+    def users_lookupByEmail(self, email):
+        self.calls.append(("lookup", email))
+        if email == "gkim1@fnal.gov":
+            return {"user": {"id": "U123", "name": "gkim1", "real_name": "", "profile": {"display_name": ""}}}
+        if email == "noscope@fnal.gov":
+            raise _SlackError("missing_scope", needed="users:read.email")
+        raise _SlackError("users_not_found")
 
     def conversations_history(self, channel, oldest, limit, cursor, latest=None):
         self.calls.append(("history", channel, oldest, latest, limit))
@@ -409,3 +423,67 @@ def test_http_posting_needs_an_explicit_switch_and_auth(poster, monkeypatch):
     monkeypatch.setenv("SLACK_MCP_POST_CHANNELS", "")           # read-only: nothing to refuse
     monkeypatch.delenv("SLACK_MCP_POST_OVER_HTTP")
     assert S.http_post_refusal() == ""
+
+
+# -- slack_notify ------------------------------------------------------------
+
+@pytest.fixture
+def notifier(reader, monkeypatch):
+    monkeypatch.setenv("SLACK_MCP_POST_CHANNELS", "mu2e-shift")
+    monkeypatch.setenv("SLACK_MCP_NOTIFY_CHANNELS", "mu2e-shift")
+    monkeypatch.delenv("SLACK_MCP_POST_DRY_RUN", raising=False)
+    monkeypatch.setenv("SLACK_MCP_POST_FOOTER", "")
+    return reader
+
+
+def test_notify_only_when_switched_on(monkeypatch):
+    monkeypatch.setenv("SLACK_MCP_POST_CHANNELS", "mu2e-shift")
+    monkeypatch.delenv("SLACK_MCP_NOTIFY_CHANNELS", raising=False)
+    assert S._register_notify() is False
+    monkeypatch.setenv("SLACK_MCP_NOTIFY_CHANNELS", "mu2e-shift")
+    assert S._register_notify() is True
+
+
+def test_notify_mentions_one_person(notifier):
+    out = S.notify("mu2e-shift", "CRV dropped out of run 126265", email="gkim1@fnal.gov")
+    sent = posts(notifier)[0][2]
+    assert sent.startswith("<@U123> CRV dropped") and out["mentioned"] == "gkim1" and out["posted"]
+    S.notify("mu2e-shift", "again", email="gkim1@fnal.gov")
+    assert [c for c in notifier.client.calls if c[0] == "lookup"] == [("lookup", "gkim1@fnal.gov")]
+
+
+def test_notify_without_a_known_email_posts_plainly(notifier):
+    out = S.notify("mu2e-shift", "x", email="nobody@fnal.gov")
+    assert "<@" not in posts(notifier)[0][2] and out["mentioned"] is None and "not found" in out["mention_problem"]
+
+
+def test_notify_missing_scope(notifier):
+    out = S.notify("mu2e-shift", "x", email="noscope@fnal.gov")
+    assert out["posted"] and out["mentioned"] is None and "lacks users:read.email" in out["mention_problem"]
+
+
+def test_notify_no_email(notifier):
+    for email in (None, ""):
+        out = S.notify("mu2e-shift", f"x{email}", email=email)
+        assert out["mentioned"] is None and "mention_problem" not in out
+    assert not [c for c in notifier.client.calls if c[0] == "lookup"]
+    assert all("<@" not in c[2] for c in posts(notifier))
+
+
+def test_notify_keeps_broadcasts_plain(notifier):
+    S.notify("mu2e-shift", "<!channel> @here <@U1> look", email="gkim1@fnal.gov")
+    text = posts(notifier)[0][2]
+    assert text.startswith("<@U123> ") and "<!channel>" not in text and "<@U1>" not in text and "@here" not in text and "@\u200bhere" in text
+
+
+def test_notify_dry_run(notifier, monkeypatch):
+    monkeypatch.setenv("SLACK_MCP_POST_DRY_RUN", "1")
+    out = S.notify("mu2e-shift", "x", email="gkim1@fnal.gov")
+    assert out["dry_run"] is True and posts(notifier) == []
+    assert out["messages"][0].startswith("<@U123> ")
+
+
+def test_notify_refuses_other_channels(notifier, monkeypatch):
+    monkeypatch.setenv("SLACK_MCP_POST_CHANNELS", "mu2e-shift,test_llm")
+    with pytest.raises(ValueError):
+        S.notify("test_llm", "x", email="gkim1@fnal.gov")

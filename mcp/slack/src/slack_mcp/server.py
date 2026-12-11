@@ -104,6 +104,12 @@ def post_allowlist() -> list[str]:
     return _names("SLACK_MCP_POST_CHANNELS")
 
 
+def notify_allowlist() -> list[str]:
+    """The channels slack_notify may mention someone in, from SLACK_MCP_NOTIFY_CHANNELS.
+    Empty (the default): the tool is not offered."""
+    return _names("SLACK_MCP_NOTIFY_CHANNELS")
+
+
 def _names(variable: str) -> list[str]:
     raw = os.environ.get(variable, "")
     return [c.strip().lstrip("#") for c in re.split(r"[,\s]+", raw) if c.strip()]
@@ -191,6 +197,7 @@ class SlackReader:
         self.client = client
         self._lock = threading.Lock()
         self._users: dict[str, str] = {}
+        self._emails: dict[str, tuple[float, str, str]] = {}
         self._channels: list[dict[str, Any]] | None = None
         self._post_channels: list[dict[str, Any]] | None = None
         self._posted: list[float] = []
@@ -307,6 +314,29 @@ class SlackReader:
         with self._lock:
             self._users[user_id] = name
         return name
+
+    def user_by_email(self, email: str) -> tuple[str, str]:
+        """(Slack user id, display name) of the workspace member with this
+        email; cached for an hour. Raises ValueError with the reason."""
+        key = email.strip().lower()
+        with self._lock:
+            hit = self._emails.get(key)
+            if hit and time.time() - hit[0] < 3600:
+                return hit[1], hit[2]
+        try:
+            u = self.client.users_lookupByEmail(email=email.strip())["user"]
+        except Exception as exc:  # noqa: BLE001
+            err = _slack_error(exc)
+            if err.startswith("users_not_found"):
+                raise ValueError(f"{email} was not found in Slack") from exc
+            if err.startswith("missing_scope"):
+                raise ValueError("the Slack app lacks users:read.email") from exc
+            raise ValueError(f"Slack could not look up {email}: {err}") from exc
+        profile = u.get("profile") or {}
+        name = profile.get("display_name") or u.get("real_name") or profile.get("real_name") or u.get("name") or u["id"]
+        with self._lock:
+            self._emails[key] = (time.time(), u["id"], name)
+        return u["id"], name
 
     # -- messages -----------------------------------------------------------
 
@@ -601,6 +631,13 @@ def _in_post_log(digest: str, now: float) -> bool:
 
 
 def post_message(channel: str, text: str, thread_ts: str | None = None) -> dict[str, Any]:
+    return _post(channel, text, thread_ts)
+
+
+def _post(channel: str, text: str, thread_ts: str | None = None, mention: str | None = None) -> dict[str, Any]:
+    """The one path of every post. ``mention``: a Slack user id, put in front
+    of the first message after the text has been escaped, so that it is the
+    only thing in the post that notifies anybody."""
     r = get_reader()
     ch = r.resolve(channel, post=True)
     if not (text or "").strip():
@@ -612,6 +649,8 @@ def post_message(channel: str, text: str, thread_ts: str | None = None) -> dict[
     # The operator's line under every post (Markdown; set but empty: none).
     footer = os.environ.get("SLACK_MCP_POST_FOOTER", POST_FOOTER).strip()
     pieces = chunks(to_mrkdwn(text.rstrip() + (f"\n\n{footer}" if footer else "")))
+    if mention:
+        pieces[0] = f"<@{mention}> {pieces[0]}"
     where = {"id": ch["id"], "name": ch.get("name")}
     if os.environ.get("SLACK_MCP_POST_DRY_RUN", "").strip().lower() in ("1", "true", "yes"):
         # A ts that can be given back as thread_ts, so that a post with
@@ -649,6 +688,61 @@ def post_message(channel: str, text: str, thread_ts: str | None = None) -> dict[
     return {"channel": where, "posted": True, "ts": stamps[0], "messages": len(links), "permalinks": links}
 
 
+def notify(channel: str, text: str, email: str | None = None, thread_ts: str | None = None) -> dict[str, Any]:
+    """slack_post_message that @mentions the one person with this email."""
+    if (channel or "").strip().lstrip("#") not in notify_allowlist():
+        raise ValueError(f"slack_notify does not post to #{(channel or '').strip().lstrip('#')}; "
+                         f"it is for: {', '.join('#' + c for c in notify_allowlist()) or '(none)'}")
+    uid = name = problem = None
+    if email and email.strip():
+        try:
+            uid, name = get_reader().user_by_email(email)
+        except ValueError as exc:
+            problem = str(exc)
+    out = _post(channel, text, thread_ts, mention=uid)
+    out["mentioned"] = name
+    if problem:
+        out["mention_problem"] = problem
+    return out
+
+
+def _register_notify() -> bool:
+    """Offer slack_notify, when an operator named channels for it. It posts
+    through the same lists and limits as slack_post_message, so the channels
+    must be in SLACK_MCP_POST_CHANNELS too."""
+    names = notify_allowlist()
+    if not names:
+        return False
+    run = _wrap(notify)
+
+    def slack_notify(channel, text, email=None, thread_ts=None):
+        return run(channel, text, email, thread_ts)
+
+    slack_notify.__annotations__ = {
+        "channel": Annotated[Literal[tuple(names)], Field(description="The channel to post to.")],
+        "text": Annotated[str, Field(description=(
+            f"The message, as normal Markdown. At most {POST_MAX_CHARS} characters. Keep it short."))],
+        "email": Annotated[str | None, Field(description=(
+            "The email address of the one person to @mention (for example the shifter on duty). "
+            "Leave out to post without a mention."))],
+        "thread_ts": Annotated[str | None, Field(description=(
+            "To reply in a thread: the ts of its first message. Leave out for a new message."))],
+        "return": dict[str, Any],
+    }
+    mcp.tool(
+        name="slack_notify", title="Post to Slack and notify one person",
+        description=("Post a message to a Slack channel that @mentions exactly one person, found by email, so "
+                     "that person is notified. Visible to everyone in the channel and it cannot be edited or "
+                     "removed from here. Nobody else is notified (@channel and @name in the text stay plain). "
+                     "If the email is not found the message is posted without a mention, and the result says "
+                     f"why (mention_problem). At most {POST_PER_HOUR} posts an hour, shared with "
+                     "slack_post_message; the same text is not posted twice."),
+        annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False,
+                                    openWorldHint=True),
+    )(slack_notify)
+    return True
+
+
 def _register_post() -> bool:
     """Offer slack_post_message, when an operator named channels to post to.
     The channels are the only values the schema allows for ``channel``."""
@@ -684,6 +778,7 @@ def _register_post() -> bool:
 
 
 _register_post()
+_register_notify()
 
 
 # ---------------------------------------------------------------------------
@@ -762,11 +857,11 @@ def http_post_refusal() -> str:
     """Why the HTTP server must not start with the current post settings; "" if it may.
 
     Over HTTP every holder of a key gets the post tool, so a post list alone
-    is refused: posting is meant for a stdio copy that one application
+    (or a notify list) is refused: posting is meant for a stdio copy that one application
     starts with its own lists. A deployment where all key holders may post
     (e.g. an operations cluster with its own keys file) says so with
     SLACK_MCP_POST_OVER_HTTP=1, and then auth must be on."""
-    if not post_allowlist():
+    if not post_allowlist() and not notify_allowlist():
         return ""
     if os.environ.get("SLACK_MCP_POST_OVER_HTTP", "").strip().lower() not in ("1", "true", "yes"):
         return ("SLACK_MCP_POST_CHANNELS is set; posting is offered over stdio only (--transport stdio). "
