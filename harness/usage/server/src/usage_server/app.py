@@ -30,7 +30,9 @@ Environment:
     KRB5CCNAME        the Kerberos cache that is the database credential
     LOG_PG_TABLE      default usage.sessions
     USAGE_INTERFACES  accepted "interface" values, comma-separated
-                      (default: slack,goose,claude-code,hep-genesis)
+                      (default: slack,goose,claude-code,hep-genesis,
+                      hep-genesis/slack,hep-genesis/watchdog: hep-genesis chats
+                      started from Slack and by automations)
 
     usage-server --check     try the key file and the database, and exit
 """
@@ -73,7 +75,7 @@ MAX_RECORDS = 500             # per request (a backlog)
 MAX_TEXT = 512
 MAX_TOOLS = 1000              # entries of tool_breakdown
 MAX_COUNT = 2**62
-DEFAULT_INTERFACES = "slack,goose,claude-code,hep-genesis"
+DEFAULT_INTERFACES = "slack,goose,claude-code,hep-genesis,hep-genesis/slack,hep-genesis/watchdog"
 DEFAULT_PORT = 8199
 
 

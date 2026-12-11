@@ -269,6 +269,31 @@ sessions. A backend that lacks an operation raises `NotSupported` and the
 command replies "not available with this bot"; one that keeps its own usage
 log returns `None` from `usage_snapshot()` and the adapter writes nothing.
 
+### hep-genesis as the backend
+
+`MU2E_SLACK_BACKEND=hep-genesis` (in the env file) puts a hep-genesis
+deployment behind the bot: `hepgenesis_backend.py`. Every thread is one
+hep-genesis quick chat, each message one `hep-genesis-agent --quick` turn in
+its own process. The servers, context, skills and model are those of that
+deployment; the thread shows up in its web UI (source "slack", project
+`slack`) and `!links` gives its address. The first turn fixes the chat's
+limits: the servers named here, the budget, no coding tasks, no shared
+memory. hep-genesis logs the usage itself.
+
+```
+MU2E_SLACK_BACKEND=hep-genesis
+HEP_GENESIS_ROOT=<install>            # holds current/
+HG_DATA_DIR=<its data folder>
+MU2E_SLACK_HG_SERVERS=daq,dcs,kb      # default: all enabled in hep-genesis
+MU2E_SLACK_HG_MINUTES=10
+MU2E_SLACK_HG_TOOL_CALLS=40
+MU2E_SLACK_HG_WEB_URL=http://host:8110
+```
+
+The LLM and registry settings of the default backend are not used then.
+`!reset`, `!compact` and `!model` are not offered; images a tool returns
+are not posted yet.
+
 Tests (`tests/`) exercise the adapter with a fake backend and need no
 network: `python -m pytest harness/slack/tests`.
 
