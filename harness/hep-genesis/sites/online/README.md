@@ -58,7 +58,7 @@ systemctl --user restart hep-genesis-automations hep-genesis-web
 |---|---|---|
 | `dqm-alarm/dqm-alarms` | a new or worse DQM alarm | looks into it (as offline) |
 | `daq/ots-errors` | a new group of OTS errors (`ots_error_groups`) | finds the cause and posts one agent note for the shifter, linked to the errors |
-| `daq/shift-alarms` | a new shift alarm (`shift_alarms`: run error, lost process, no data) | investigates and posts an agent note; 5 minutes later pings the shifter on duty in Slack, unless a state-machine transition appeared after the alarm's last problem or the agent says no one is needed |
+| `daq/shift-alarms` | a new shift alarm (`shift_alarms`: run error, lost process, no data) | investigates and posts an agent note; 5 minutes later posts to #mu2e-shift, unless a state-machine transition appeared after the alarm's last problem or the agent says no one is needed |
 | `daq-digest/daq-daily` | every day at 07:45 | a short summary of the last 24 hours of data taking (runs, errors, logbook), posted to #mu2e-shift |
 
 An automation already in the data folder is left alone by
@@ -76,33 +76,22 @@ UI's Automations panel, and is read again without a restart.
   ignores the entry.
 
 - **`shift-alarms`**: the investigation chat has no Slack access; the watch
-  itself pings the shifter on duty (`ecl_current_shifter`) through the
-  `escalate` block, 5 minutes after the alarm, unless a state-machine
-  transition (by anyone) appears in the actions stream after the alarm's last
-  problem, or the agent ended with `PAGE: no`. Needs:
+  itself posts one message to #mu2e-shift through the `escalate` block, with
+  `slack_post_message` of the shared `slack` server (the one the shift summary
+  posts with), 5 minutes after the alarm, unless the alarm is gone, a
+  state-machine transition (by anyone) appears in the actions stream after the
+  alarm's last problem, or the agent ended with `PAGE: no`. The message
+  mentions no one: the shifter sees it in #mu2e-shift. Alarms of one run share
+  a thread. Needs:
   - `daq/shift-alarms.json` in the install loop above (it is there), so
     `hep-genesis-add-automation daq/shift-alarms.json` has run, and the daq
     server's `shift_alarms` tool (daqpy PR) and a hep-genesis that knows
     `escalate`. The daq MCP service's `DAQPY_WATCHDOG_DIR` must not be shared
     with a running watchdog daemon.
-  - The `ecl` server comes from the mu2eaigpvm01 registry (production,
-    Mu2e/aitools main). Until an ecl-mcp with `ecl_current_shifter` is
-    deployed there, the watch does not start (`escalate.who` resolves no
-    tool).
-  - `slack_notify` reaches the watch only through the `slack-notify` entry of
-    `site/servers.json` (disabled for chats, `include_tools` is
-    `slack_notify`); the shared `slack` entry does not offer it, so no chat
-    can ping anyone. Both entries point to the same online slack server, which
-    needs `SLACK_MCP_NOTIFY_CHANNELS=mu2e-shift` and `mu2e-shift` in
-    `SLACK_MCP_POST_CHANNELS` too (notify only posts to channels that are
-    also post channels), and the Slack app needs the scope
-    `users:read.email`.
-  - `SLACK_MCP_POST_DRY_RUN=1` (for the first week) is a setting of the whole
-    server process: if the digest and the pings share it, the `daq-daily`
-    digest is also not posted that week. To keep the digest going, run a
-    separate slack server instance for the dry run and point the
-    `slack-notify` entry's URL at it.
-  - `SLACK_MCP_POST_PER_HOUR` (5 by default) is shared with the digest, and
-    thread replies count; consider raising it.
-  Open: check during the dry-run week whether automatic transitions appear in
-  the actions stream; if they do, narrow the check by user.
+  - Nothing new on the slack server: `mu2e-shift` is already in its
+    `SLACK_MCP_POST_CHANNELS`. Its `SLACK_MCP_POST_PER_HOUR` (5 by default) is
+    shared with the shift summary and the digests, and thread replies count;
+    a ping refused by that limit is an "escalation failed" event on the
+    Automations page. Consider raising it.
+  Open: check whether automatic transitions appear in the actions stream; if
+  they do, narrow the check by user.

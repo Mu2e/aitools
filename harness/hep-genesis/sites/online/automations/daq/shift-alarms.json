@@ -57,17 +57,12 @@
         },
         "missing": "no agent summary yet: see the agent notes and the Automations page"
       },
-      "who": {
-        "server": "ecl",
-        "tool": "ecl_current_shifter"
-      },
       "call": {
-        "server": "slack-notify",
-        "tool": "slack_notify",
+        "server": "slack",
+        "tool": "slack_post_message",
         "args": {
           "channel": "mu2e-shift",
-          "email": "{who.email}",
-          "text": "*{item.kind}* in run {item.run_number} ({item.components}): {answer.PING} {who.reason}\nAgent note in the OTS Kafka Viewer (Agents); chat on http://mu2e-worker-01.fnal.gov:8110"
+          "text": "*Shift alarm: {item.kind}* in run {item.run_number} ({item.components}): {answer.PING}\nAgent note in the OTS Kafka Viewer (Agents); chat on http://mu2e-worker-01.fnal.gov:8110"
         }
       },
       "thread_by": "{item.run_number}",
