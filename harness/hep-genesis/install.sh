@@ -2,7 +2,7 @@
 # Install hep-genesis (Mu2e/hep-genesis-agent, at the commit pinned in
 # hep-genesis.pin) under DEST, for users or for the mu2eai service:
 #
-#   harness/hep-genesis/install.sh DEST [--ref REF] [--no-ui] [--keep N]
+#   harness/hep-genesis/install.sh DEST [--ref REF] [--site NAME] [--no-ui] [--keep N]
 #   harness/hep-genesis/install.sh DEST --src CHECKOUT      (to develop hep-genesis)
 #
 #   DEST/releases/<release>/  src/      the checkout (no .git), with the built web UI
@@ -10,6 +10,8 @@
 #                             bin/      hep-genesis-agent, -web, -service, hep-genesis-watch,
 #                                       hep-genesis-add-automation
 #                             site/ automations/ systemd/ env.sh     from this folder
+#                             skills/   aitools skills/ (read-only files)
+#                             harness/shared/   link-skills.py + skills.conf
 #                             usage/    the usage logger (log-session.py)
 #                             VERSION   hep-genesis commit + aitools commit
 #   DEST/current              -> the release just installed
@@ -42,6 +44,13 @@
 #                here. Run again after a change of the checkout's Python
 #                dependencies, or of this folder. Without --src, DEST/current
 #                goes back to a pinned release.
+#   --site NAME  the settings of another deployment on top of site/ and
+#                automations/: the files of sites/NAME/site/ and
+#                sites/NAME/automations/ replace or add to them, and
+#                sites/NAME/site/context-add.md is added to the end of
+#                context.md. The release's name ends in "-NAME". There is
+#                one: online (the MC-2 machines: the online MCP registry on
+#                mu2e-worker-01 next to the offline one).
 #   --keep N     releases to keep (default 2: this one and one to roll back to)
 #
 # Environment: HEP_GENESIS_REPO overrides the pin's repository URL. The pin
@@ -55,12 +64,13 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
 usage() { sed -n '2,/^$/s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2; exit 2; }
 
-dest="" ref="" ui=1 keep=2 src=""
+dest="" ref="" ui=1 keep=2 src="" site=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h|--help) usage ;;
     --ref) ref="${2:?--ref needs a value}"; shift 2 ;;
     --src) src="${2:?--src needs a folder}"; shift 2 ;;
+    --site) site="${2:?--site needs a name}"; shift 2 ;;
     --keep) keep="${2:?--keep needs a number}"; shift 2 ;;
     --no-ui) ui=0; shift ;;
     -*) echo "unknown option $1" >&2; usage ;;
@@ -68,6 +78,10 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 [[ -n "$dest" ]] || usage
+if [[ -n "$site" ]]; then
+  [[ "$site" =~ ^[a-z0-9][a-z0-9-]*$ && -d "$here/sites/$site" ]] \
+    || { echo "ERROR: no site '$site' (there is: $(ls "$here/sites" 2>/dev/null | tr '\n' ' '))" >&2; exit 2; }
+fi
 if [[ -n "$src" ]]; then
   [[ -z "$ref" ]] || { echo "ERROR: --src and --ref do not go together" >&2; exit 2; }
   [[ -f "$src/backend/pyproject.toml" ]] || { echo "ERROR: $src is not a hep-genesis-agent checkout (no backend/pyproject.toml)" >&2; exit 2; }
@@ -173,6 +187,7 @@ else
   commit="$(git -C "$tmp/src" rev-parse HEAD)"
   short="${commit:0:10}-${aitools_id}"
   [[ "$ui" == 1 ]] || short="$short-noui"
+  [[ -z "$site" ]] || short="$short-$site"
   rm -rf "$tmp/src/.git"
 
   if [[ -e "$dest/releases/$short" && "$aitools_id" != *local ]]; then
@@ -234,6 +249,21 @@ uv pip install -q --python "$release/venv/bin/python" "psycopg[binary]" \
 
 echo "[4/5] Site files and commands"
 cp -r "$here/site" "$here/automations" "$here/systemd" "$release/"
+if [[ -n "$site" ]]; then
+  echo "      with the settings of site $site"
+  [[ ! -d "$here/sites/$site/site" ]] || cp -r "$here/sites/$site/site/." "$release/site/"
+  [[ ! -d "$here/sites/$site/automations" ]] || cp -r "$here/sites/$site/automations/." "$release/automations/"
+  if [[ -f "$release/site/context-add.md" ]]; then
+    cat "$release/site/context-add.md" >> "$release/site/context.md"
+    rm "$release/site/context-add.md"
+  fi
+fi
+# The Mu2e skills (aitools skills/), and the linker that puts them in a
+# workspace (env.sh and the units run it). skills.conf's "../../skills" is
+# then the release's own copy.
+cp -r "$here/../../skills" "$release/skills"
+mkdir -p "$release/harness/shared"
+cp "$here/../shared/link-skills.py" "$here/../shared/skills.conf" "$release/harness/shared/"
 # The usage logger (hep-genesis runs it after every turn: HEP_TURN_HOOK) with
 # the record format it shares with the other harnesses.
 mkdir "$release/usage"
@@ -246,8 +276,13 @@ done
 cp "$here/bin/hep-genesis-watch" "$here/bin/hep-genesis-add-automation" "$release/bin/"
 chmod 755 "$release/bin/hep-genesis-watch" "$release/bin/hep-genesis-add-automation"
 # Readable by other accounts whatever the modes in the aitools checkout were.
-chmod -R u+rwX,go+rX,go-w "$release/site" "$release/automations" "$release/systemd" "$release/env.sh" "$release/bin" "$release/usage"
+chmod -R u+rwX,go+rX,go-w "$release/site" "$release/automations" "$release/systemd" "$release/env.sh" "$release/bin" "$release/usage" \
+  "$release/skills" "$release/harness"
+# Skill files read-only: one edited through a workspace link would change the
+# release, and be lost with it. Folders stay writable, so the release can be removed.
+find "$release/skills" -type f -exec chmod a-w {} +
 printf 'hep-genesis %s\naitools %s\ninstalled %s\n' "$commit" "$aitools" "$(date -u +%Y-%m-%dT%H:%MZ)" > "$release/VERSION"
+[[ -z "$site" ]] || echo "site $site" >> "$release/VERSION"
 "$release/bin/hep-genesis-agent" --help >/dev/null   # the install imports and runs
 
 echo "[5/5] $dest/current -> releases/$short"
