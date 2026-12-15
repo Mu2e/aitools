@@ -1,6 +1,6 @@
 ---
 name: offline-dqm-alarm-investigation
-description: Offline DQM - investigate a Mu2e offline DQM alarm episode (the dqm server's evaluator alarms on Query Engine metrics, new or back with changed values) with the dqm, dqm-assistant, runs and ecl tools and write a shifter report. Not for live data from the running DAQ (online-dqm-check).
+description: Offline DQM - investigate a Mu2e offline DQM alarm episode (the dqm server's evaluator alarms on Query Engine metrics, new or back with changed values) with the dqm, dqm-assistant, runs and ecl tools, write a shifter report and record it in agentlog. Not for live data from the running DAQ (online-dqm-check).
 ---
 
 # Investigating an Offline DQM alarm
@@ -18,8 +18,11 @@ Gather the evidence first, then write the report once.
   tools, say in one line that DQM is not reachable from here and stop.
 - Without the `runs`, `ecl` or dqm-assistant tools (`assess_run`), skip the
   steps that use them and say in the Evidence section which you skipped.
-- You can only read, apart from dqm-assistant's own store (step 4). When something should be done, say who should do it
+- You can only read, apart from dqm-assistant's own store (step 5) and the
+  agentlog report you file at the end. When something should be done, say who should do it
   (shifter, DQM expert, subsystem expert) and what.
+- Keep three tool calls for agentlog (last section): when your budget is
+  nearly spent, stop investigating, answer from what you have, and file.
 
 ## A new alarm
 
@@ -49,7 +52,7 @@ End with links for a person to check, which need a Fermilab SSO login and which 
 This chat investigated this alarm before, and it is back with a different
 level or note. The request gives what changed (field: [before, now]).
 
-Start from what this chat already concluded; do not repeat that investigation. Look only at what is new: get_alarm_causes for the new aid, and query_metrics on numbers and limits for the metrics whose values or level changed, over the days since the last episode. Check the runs and the logbook (ecl_search_entries) only around the change. If the change brings a new run and `assess_run` is among your tools, assess that run only (never refresh true).
+Start from what this chat already concluded; do not repeat that investigation. A chat started by the automation is new for each change: then the earlier conclusion is the agentlog report on this aid (see Record it in agentlog, step 1); get_report it first. Without one, follow A new alarm instead. Look only at what is new: get_alarm_causes for the new aid, and query_metrics on numbers and limits for the metrics whose values or level changed, over the days since the last episode. Check the runs and the logbook (ecl_search_entries) only around the change. If the change brings a new run and `assess_run` is among your tools, assess that run only (never refresh true).
 
 Answer for the shifter in three short sections:
 - What changed: the new values against their limits, and the level before and now.
@@ -57,3 +60,52 @@ Answer for the shifter in three short sections:
 - Confidence: high, medium or low, and what would settle it.
 
 End with the timeline link for each metric that changed, which needs a Fermilab SSO login: https://mu2e-exp.fnal.gov/computing/ops/dqmapp/report/timeline.png?series=SID:VID&mode=time&window=30 with this episode's sid for SID and the metric's vid for VID.
+
+## Record it in agentlog
+
+After the answer, when `file_report` is among your tools. A report there is
+permanent and readable by everyone: nothing can edit or delete it, and a
+correction is a new report linked to the old one. Started by the alarm
+automation: file without asking. A shifter asking in a chat: show the title,
+severity, subjects and summary you would file and ask "File this permanently
+in agentlog?"; file only on a yes to that question.
+
+Do not file when DQM was not reachable (no get_alarm_causes) or the episode
+does not exist: there is no conclusion to record.
+
+1. Earlier reports on this episode: list_reports(text="aid <aid>",
+   agent="offline-dqm-alarm-investigation", order_by="recent"). A report on this aid is
+   one whose title starts `Offline DQM aid <aid>:`. Take the newest one,
+   or the one that corrects it (`corrected_by`).
+2. None on this aid: file_report with
+   - title: `Offline DQM aid <aid>: <what is out of range, since when>`, e.g.
+     `Offline DQM aid 812: trk/track/meanChi2 above its limit since run 125840 (recurring)`
+   - summary: your Summary section
+   - body: your answer as written for the shifter (all its sections and
+     links), in Markdown. Summarize tool results; never paste raw output.
+   - severity: `info` when the data shows a known condition, a limit that
+     needs updating or an artefact of the input, with high confidence;
+     `error` when it shows a real detector or processing problem at level
+     2-3; else `warning`. Never `critical`: that is a human's call.
+   - triggered_by: `alarm` (the automation) or `human` (a shifter asked)
+   - agent: `offline-dqm-alarm-investigation`
+   - subjects, one per line, never comma-separated:
+     ```
+     system:<subsystem, lower-case: trk, cal, crv, stm, ...>
+     metric:<groupx/subgroup/namex>   one per metric in the causes, at most 10, case kept
+     run:<first>-<last>               the episode's run hull, when the source has runs
+     time:<start>/<end>               the episode's time span, ISO-8601 UTC
+     ```
+   - mentions, one per line: `document:ecl:<id>` for each logbook entry you used,
+     `report:<id>` for earlier agentlog reports on the same metrics
+   - tags: `dqm,offline-dqm-alarm`
+   - attrs (JSON): `{"aid": ..., "algo": ..., "config": ..., "subject": ..., "sid": ..., "level": ..., "recurring": true|false, "confidence": "high|medium|low", "dqm_assistant_verdict": "GOOD|BAD|NEEDS-EXPERT|null"}`
+3. A report on this aid exists (the alarm came back changed):
+   comment_on_report(<its report_id>) with relation `followup_of` when the
+   earlier conclusion still holds or is not determined, `supersedes` when it
+   no longer holds; title `Offline DQM aid <aid>: level <before> -> <now>, ...`;
+   your three-section answer as the body; severity, triggered_by, agent,
+   tags and attrs as in step 2; subjects only for metrics that are new
+   (the earlier report's subjects are inherited).
+4. End your answer with one line: `agentlog report <report_id>`. If filing
+   failed, say so in that line with the error, and do not retry more than once.
