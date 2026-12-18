@@ -152,6 +152,32 @@ Only raise severity when evidence supports it.
   (`gh search prs --owner Mu2e --author <login> --state open`). A change
   that ships in a paired PR is a merge-order note, not a blocker — this
   skill has already produced a wrong 🔴 that way.
+- **In a stack of PRs, grade each PR on what it adds.** A request for
+  changes must ask the author to change code in *this* PR. A defect that an
+  earlier PR in the stack introduced and a later one fixes is a merge-order
+  line under the Decision ("merge together with #N, which fixes it"), and
+  the Decision follows the increment's own findings. Only the PR that
+  introduces the defect carries it as a finding.
+- **Grade a finding on the configuration production runs.** A validation,
+  test or hand-run fcl can switch on settings that the production job leaves
+  off, and can name inputs that production never reads. Before grading by
+  production impact, find the fcl the production job uses, list every
+  override the measured file adds on the changed code path, and rerun with
+  the production settings: the production fcl itself, or the measured file
+  with those overrides removed. Report both numbers and grade on the
+  production one. A defect that only a validation or hand-run file can
+  reach is usually 🟡 [S2]: say who runs the file. The shape this takes: a
+  47 MeV momentum shift, measured with a validation fcl that enables a field
+  correction. With the production settings the same events moved by
+  0.02 MeV, and the finding went from 🟠 [S1] to 🟡 [S2].
+- **A changed configuration value is not a changed output.** A `fhicl-dump`
+  diff proves only that the processed configuration differs. Whether any
+  output changes depends on the code that reads the value: a deprecated
+  name, an unregistered id or a disabled path makes the change inert. Before
+  writing "this changes output", trace the value to the code that consumes
+  it at the PR head, and confirm that the job in question runs that code. If
+  you did not trace it, write "the processed configuration changes; effect
+  on output not checked".
 - **Padding a review with weak findings is legible, and costs credibility.**
   Mu2e reviewers answer automated review comments point by point and grade
   them on merit. Length is not thoroughness. Watch especially for a
@@ -289,6 +315,20 @@ For PRs touching `.fcl` composition, include checks that:
 - dotted epilog overrides resolve as expected,
 - include resolution via `FHICL_FILE_PATH` is valid,
 - `fhicl-dump -a` provenance confirms final values.
+
+Run every `.fcl` file the PR changes; reading it is not enough:
+
+- **Parse it:** `fhicl-dump <file>` on each changed file. The build test
+  parses only the fcl files its own jobs run, so a syntax error in any other
+  file merges with a green build.
+- **Start it, when the PR adds or renames keys:** `mu2e -c <file> -n 0`.
+  `fhicl-dump` only parses. It does not check keys against a module's
+  `Table<Config>`, so a key that no module declares passes the dump, and
+  then every job stops at module construction with "Unsupported
+  parameters". Use a build that has the modules' new `Config`, with the
+  companion PR when that is where the keys are declared. If the file needs
+  an input, or names modules the build does not have, give it an
+  `EmptyEvent` source and cut the paths down to the changed ones.
 
 ### 3) Cross-repo consistency
 
