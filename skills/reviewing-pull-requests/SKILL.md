@@ -132,6 +132,12 @@ failed job at merge, otherwise comment with the S1 stated first. 🟡/⚪ only
 finding severity, never a Decision value — leaving it unmapped is what
 trips the fail-closed decision gate.
 
+**On a re-review, 🟡 does not lift a request for changes you posted
+earlier.** Only an approval from the same account, or a dismissal, does. If
+your earlier 🔴 is fixed and nothing left gates the merge, the Decision is
+🟢, with the leftovers listed as follow-ups. Use 🟡 there only when the block
+should stay for now, and say so in the Decision line. See Gates, step 3.
+
 Only raise severity when evidence supports it.
 
 ---
@@ -162,6 +168,11 @@ Only raise severity when evidence supports it.
   context, so it is easy to conclude a check does not exist when it ran and
   passed. Do not hand-roll a substitute for one: it is slower, narrower, and
   can be confidently wrong in ways you will not notice.
+- **A green job proves only what its configuration runs.** Before citing a
+  CI job as covering the changed code, read the fcl, geometry file and input
+  it uses. Each overlap check loads one fixed geometry file (named under
+  "What buildtest already covers"): a new or alternate geometry file is not
+  covered by them, and neither is a volume that went missing.
 
 ---
 
@@ -797,6 +808,26 @@ invoked. A failed gate means stop and report, not post-anyway.
 3. **Decision mapping.** 🔴 → `--request-changes`, 🟡 → `--comment`,
    🟢 → `--approve`. Ambiguous or missing Decision line → stop and ask.
    Never post an event stronger than the Decision line states.
+
+   **On a re-review, check the end state first.** A `COMMENTED` review never
+   clears an earlier `CHANGES_REQUESTED`. GitHub keeps a reviewer's latest
+   blocking review in force until that same account approves or the review
+   is dismissed. So list the PR's reviews
+   (`gh api repos/<owner>/<repo>/pulls/<N>/reviews`) and see whether a
+   `CHANGES_REQUESTED` from the posting account still stands. If one does:
+   - Blockers fixed, nothing left gates the merge → the Decision is 🟢, not
+     🟡. Edit the Decision line, list the leftovers as follow-ups, and post
+     `--approve` with only the delta in the body.
+   - Something must still change → keep 🔴 and name it.
+   - The block should stay for now (a build at the new head is still
+     pending, say) → 🟡 is right, and the Decision line says the earlier
+     request for changes stays until then.
+
+   After posting, confirm the result:
+   `gh pr view <N> --repo <owner>/<repo> --json reviewDecision`. A request
+   for changes posted from a different account is not cleared by this
+   account's approval. Name it in the report: only that account, or a
+   dismissal, lifts it.
 4. **Duplicate gate.** Search existing reviews and comments for the
    draft's header line and first finding headline. A hit means the
    content is already on the PR — post only the delta, or nothing.
@@ -858,18 +889,23 @@ passed.
 Running inside `buildtest`, invisible to the statuses API:
 
 - **`g4surfaceCheck`** — `mu2e -c Offline/Mu2eG4/fcl/surfaceCheck.fcl`, the
-  Geant4 overlap check over the entire geometry. Graded on log content, not
-  exit code: it fails when `grep 'Checking overlaps for volume' | grep -v OK`
+  Geant4 overlap check over the one geometry that fcl loads:
+  `Mu2eG4/geom/geom_SurfaceCheck.txt`, which includes
+  `geom_common_current.txt`. Graded on log content, not exit code: it fails
+  when `grep 'Checking overlaps for volume' | grep -v OK`
   is non-empty, with a `LEGAL > 0` guard so a run that checked nothing cannot
   pass vacuously.
-- **`rootOverlaps`** — an independent overlap check via ROOT.
+- **`rootOverlaps`** — an independent overlap check via ROOT, on the GDML
+  that `Mu2eG4/fcl/gdmldump.fcl` dumps from the default geometry
+  (`Mu2eG4/geom/geom_common.txt`).
 - `ceMix`, `ceSteps`, `ceDigi`, `muDauSteps`, `check_cmake`, `trigger`.
 - the whitespace check, clang-tidy, and the FIXME/TODO count.
 
-**Do not re-derive what these already prove, and never ask an author to run
-one of them.** A geometry PR with `g4surfaceCheck` and `rootOverlaps` green has
-been checked across the whole geometry — dirt, detector and rotated volumes
-included, at G4's own tolerances. Writing your own analysis of the same
+**Do not re-derive what these already prove, and never ask an author to
+re-run one of them on the geometry CI already loads.** A geometry PR with
+`g4surfaceCheck` and `rootOverlaps` green has had the geometry those two jobs
+load checked for overlaps — dirt, detector and rotated volumes included, at
+G4's own tolerances. Writing your own analysis of the same
 question is slower, narrower, and wrong in ways that do not announce
 themselves: a scan that silently drops whole classes of volume still reports
 "no overlaps", which reads exactly like verification. This skill has already
@@ -878,6 +914,31 @@ of the four families the geometry loads.
 
 If you run an independent check anyway, it is a cross-check of CI, never the
 evidence. Say which it is, and do not let it upgrade a finding CI has settled.
+
+**A green overlap check does not prove two things.** Both have come up on
+real PRs: an approval cited these checks for geometry files they never
+load, and a hall-geometry PR passed both checks with a sealed air pocket in
+the overburden.
+
+1. **Only the loaded geometry is checked.** Each job loads one top-level
+   geometry file, named above. A geometry file that neither one includes — a
+   new `geom_common_<name>.txt`, a commissioning or study variant — is never
+   loaded by CI. Neither is C++ that runs only when such a file sets its
+   flags. For those, a green build says only that the default geometry still
+   passes. Check before citing: search the include chains of the two files
+   for the geometry file the PR adds or edits. If it is not there, run the
+   surface check with that file as `services.GeometryService.inputFile`
+   (asking the author for that run is fair), or write "not checked by CI".
+2. **Overlap checks find solids that intersect, not material that is
+   missing.** A dropped vertex, an edge moved on one side only, or a deleted
+   volume leaves air where material was, and both checks stay green. When a
+   PR edits volume outlines (building, dirt, shielding), compare the base
+   and head solids directly for material that became air.
+
+The same holds for every job in the table: **a green job proves only what
+its configuration runs.** Before citing a job as covering the changed code,
+read the fcl and the input it uses, and confirm the changed code is on that
+path.
 
 Job lists live in `Mu2e/codetools`
 (`bin/github/jenkins_tests/mu2e-offline-build-test/job.sh` — `JOBNAMES` and
@@ -990,6 +1051,9 @@ Classify each prior finding against the new head:
   original severity unless the remaining part is genuinely lower.
 - **WITHDRAWN** — only with new evidence; state explicitly what changed
   the assessment.
+
+Before choosing the Decision, check whether your own earlier request for
+changes still stands. A 🟡 will not lift it (Gates, step 3).
 
 Scope of the re-review pass: diff `<previously-reviewed-head>..<new
 head>` — but re-verify any prior finding whose evidence the delta
