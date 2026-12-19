@@ -82,6 +82,8 @@ spend the effort.
    products, paths), then walk the house rules under Subsystem Conventions —
    plus the database/conditions list if the PR touches that layer.
 3. **Check contracts** (code ↔ FHiCL ↔ job config) and cross-repo impact.
+   Then trace the switch and the inputs of every new code path, per
+   "Can the New Code Run".
 4. **Check sourced numbers** per "Numbers Against Their Sources". Done when
    every sourced number in the diff is matched to its source, is a finding,
    or is listed as not checked with the places tried.
@@ -224,6 +226,62 @@ AlCap's energy windows, a tension no review had mentioned.
 
 ---
 
+## Can the New Code Run
+
+New code can be right line by line and still never run, or run with nothing
+to read. A green build shows neither, unless one of its jobs takes that
+path.
+
+Call a code path **new** when the diff adds it (a branch, a function, a
+module), puts existing code behind a new condition, or points existing code
+at a new input. Changed arithmetic inside a path that already ran is not
+new. For each new path:
+
+1. **Trace its switch to where the value is set.** The switch is whatever
+   decides that the path runs: a flag, a mode, a configuration parameter, a
+   data-or-simulation branch. Follow the value to the line that sets it. A
+   value that arrives through a function call counts as traced only after
+   you open that function, in the companion repository when it lives there
+   (for example artdaq-core-mu2e, Production or mu2e-trig-config).
+2. **Match each input to its producer.** For every data product and
+   `InputTag` the path reads, find the module that writes it, with the same
+   label and instance name, in each kind of job meant to run the path: data
+   and simulation, on spill and off spill.
+
+A job whose output shows the path running stands in for the trace, for that
+kind of job only: a simulation run says nothing about data.
+
+Done when every switch and input of every new path is traced to a file line
+or shown by a named run, is a finding, or is listed as not checked with the
+places tried.
+
+- A switch that can never be on, or an input missing in any kind of job
+  meant to run the path, is a finding, graded by Severity Levels like any
+  other defect.
+- A switch or input you could not trace, because the value lives in a
+  database or in a repository you could not read, is "not checked". It goes
+  on the Validation check line and under Residual risk, with the places
+  tried, and as one question per item under Author follow-ups, naming the
+  test that would settle it. It is a question, not a finding, so the
+  Decision does not change. It becomes a finding only with evidence that the
+  switch stays off or the input is missing.
+
+The shape this takes, twice. Both were approved with a green build:
+
+- **The switch is never on.** A PR computes the proton bunch time for
+  on-spill events, and takes the on-spill branch when
+  `cfo.GetEventMode().isOnSpillFlagSet()` is true. That getter reads a byte
+  that `CFO_Event::GetEventMode()` in artdaq-core-mu2e never fills, so it is
+  always false and the new code never ran on data. Opening the getter shows
+  it in two files.
+- **The input is never there.** A PR adds reco modules that read CRV
+  clusters as `SelectReco:CrvCoincidenceClusterFinder`. Simulation reco
+  writes that instance. Data reco writes the clusters with no instance name,
+  so every data reco job stopped with `ProductNotFound`. Only the simulation
+  job had been run.
+
+---
+
 ## Output Template
 
 The first two lines are what publish gates 1 and 2 check — a draft without
@@ -251,6 +309,7 @@ Reviewed at head `<sha>`. <first pass | re-review of <prev-sha>>
 **Validation check**
 - Build/tests run: <yes/no + commands>
 - Sourced numbers: <each matched, with source and table | finding | not checked, with places tried | none in the diff>
+- New code can run: <each switch and input traced, with file line | finding | not checked, with places tried | no new path in the diff>
 - Config contract check: <pass/fail/partial>
 - Cross-repo consistency: <pass/fail/needs follow-up>
 
