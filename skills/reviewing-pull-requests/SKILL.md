@@ -140,6 +140,18 @@ Only raise severity when evidence supports it.
 
 - Prefer concrete evidence (code locations, command output, failing scenario) over speculation.
 - Distinguish **observed issue** vs **potential risk**.
+- **Settle a disputed finding with a run, not with an argument.** When an
+  author disputes a 🔴 or 🟠, or says a case "cannot happen", do not drop the
+  finding on their word, and do not repeat it on yours. Build the smallest
+  case that decides it: a run on the disputed input, a count of the disputed
+  case in a data file, a three-line test. Then keep, re-grade or withdraw on
+  what it shows. If you cannot run it, say so and mark the finding "not
+  settled". The re-review section gives the three outcomes.
+- **Test what you prescribe.** A suggested fix is a claim, like a 🟢. If you
+  give code, a value or a command for the author to use, compile it and run
+  it on the path it changes, or label it "untested suggestion". A local
+  build is enough; nothing is pushed to the author's branch. An untested
+  fix that an author applies and that fails costs more than no fix.
 - If uncertain, label assumptions explicitly.
 - Avoid requiring unrelated cleanup for approval.
 - **Name what you did not check.** An approval that states its own coverage
@@ -976,6 +988,30 @@ Reading another reviewer's record:
   unaddressed — especially when the approver is also the merger.
 
 
+**When the author disputes a 🔴 or 🟠 finding**, settle it with evidence
+before the next review. Reproduce the disputed case at the current head: the
+input they say works, the case they say cannot happen, the number they
+measured. One of three things is then true, and the review says which:
+
+- The run shows the defect → the finding stays, at the severity the run
+  supports, with the new evidence.
+- The run shows the author is right → WITHDRAWN, with the run named. A case
+  that one sample does not contain is not shown to be impossible: say what
+  you searched, and lower the severity instead of withdrawing when the
+  sample was small.
+- You could not run it, because you lack the build or the input → carry
+  the finding forward as UNADDRESSED, marked "not settled", and add what
+  would settle it. Do not clear a 🔴 or 🟠 on a statement alone, and do not
+  restate it with nothing new.
+
+A disputed 🟡 or ⚪ is the author's call. Note the reply and move on.
+
+The shape this takes, both ways. A review dropped "a track with no active
+hits gives 0/0" after a reply that this should never happen, and a
+production job later aborted on exactly such a track. Another review held
+its own numbers against an author's plot; the numbers came from the wrong
+configuration, and the plot was right.
+
 Classify each prior finding against the new head:
 
 - **FIXED** — verify the fix at the same evidence bar as a new finding
@@ -1014,3 +1050,11 @@ Applies only when you are authoring the patch, not reviewing one.
    goes. A build-time `configure_file` staging copy left in place beside a
    newly added `install(DIRECTORY data ...)` rule is the standard shape of
    this: the reviewer has to re-request what the review already prescribed.
+4. **Run the fix on every path it changes, and have it reviewed like any
+   other PR.** A fix that came out of a review is still new code. Find every
+   reader of what you changed, not only the line the finding named, and run
+   a job that exercises them before and after. The shape this takes: a fix
+   made the indices a combined hit stores point into the right collection,
+   but left a second function reading those indices in a sorted copy. The
+   stored indices became right, the averages became wrong, and the change
+   shipped in several releases before a later sweep caught it.
