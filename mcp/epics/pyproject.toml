@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68", "wheel", "setuptools_scm>=8"]
+build-backend = "setuptools.build_meta"
+
+# Version comes from the nearest git tag (setuptools_scm), not a hand-maintained
+# field here -- see ../registry/pyproject.toml's comment for why.
+[tool.setuptools_scm]
+root = "../.."
+
+[project]
+name = "epics-mcp"
+dynamic = ["version"]
+description = "Read-only streamable-HTTP MCP server for the Mu2e EPICS archive database, via Query Engine"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+  "mcp>=2.0.0",
+  "mikey @ git+https://github.com/Mu2e/aitools#subdirectory=mcp/mikey",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+epics-mcp = "epics_mcp.server:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+script-files = ["scripts/epics-mcp.sh", "scripts/epics-mcp-install-unit.sh"]
+
+[tool.setuptools.packages.find]
+where = ["src"]

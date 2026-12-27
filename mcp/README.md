@@ -49,6 +49,11 @@ This directory contains MCP server source projects only.
     time, not recorded in the package. The served port is registered once in
     `registry/config/ports.json` (`agentlog`, 8010), as for every other
     server here.
+- `epics/`
+  - Read-only MCP server for the EPICS archive database (slow controls
+    history) via Query Engine: search variables, value at a time, and time
+    series reduced to a size an agent can read. HTTP (port 8012, mikey).
+  - Own install script: `epics/scripts/install.sh`
 - `slack/`
   - Read-only MCP server for an allowlisted set of Slack channels
     (`#mu2e-shift`): `slack_list_channels`, `slack_read_channel`,
