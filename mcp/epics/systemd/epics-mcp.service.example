@@ -1,0 +1,31 @@
+# Reference template only. `scripts/epics-mcp-install-unit.sh` renders a
+# fully resolved copy (with real paths for your deploy) into this release's
+# own share/epics-mcp/epics-mcp.service and registers it with `systemctl
+# --user link` -- prefer that generated file over hand-editing this one.
+#
+# Install as a systemd --user unit (manual alternative to
+# epics-mcp-install-unit.sh):
+#   mkdir -p ~/.config/systemd/user
+#   cp epics-mcp.service.example ~/.config/systemd/user/epics-mcp.service   # edit paths first
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now epics-mcp
+#
+# Requires linger enabled for this account so the service survives logout:
+#   loginctl enable-linger        # or: sudo loginctl enable-linger <user>
+
+[Unit]
+Description=epics-mcp (read-only streamable-HTTP MCP server for the Mu2e EPICS archive database)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Leaving MIKEY_KEYS_FILE unset disables auth. The path is not a credential, so
+# a plain Environment= line is fine here.
+Environment=MIKEY_KEYS_FILE=/path/to/shared/mikey/keys
+ExecStart=__DEPLOY_ROOT__/current/.venv/bin/epics-mcp.sh --host=0.0.0.0 --port=8012
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
