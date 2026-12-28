@@ -51,6 +51,15 @@ async def check_mcp(base_url: str) -> None:
             text = result.content[0].text if result.content else ""
             print(f"OK: discover_datasets(limit=1) -> {text}")
 
+            # Time filters are evaluated by the metacat server, so only a live
+            # query shows that it accepts them.
+            did = json.loads(text)["results"][0]["did"]
+            args = {"dataset_did": did, "created_after_iso_utc": "2020-01-01", "limit": 1}
+            result = await session.call_tool("query_dataset_files", args)
+            text = result.content[0].text if result.content else ""
+            assert not result.is_error, f"query_dataset_files with a time filter failed: {text}"
+            print(f"OK: query_dataset_files(created_after_iso_utc=...) -> {text}")
+
 
 def main() -> None:
     base_url = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8002"
