@@ -32,6 +32,8 @@ manipulation. None of the discovery/query logic changed.
   - dataset info + optional sample file and sample metadata keys
 - `query_dataset_files(...)`
   - common file filters: created date, size, n_events, run/subrun ranges, sorting, pagination
+  - times are ISO 8601 and UTC unless they carry an offset; `limit` is at most
+    1000, and a larger value is reduced with a warning
 - `get_server_info()`
   - capabilities and safety notes
 

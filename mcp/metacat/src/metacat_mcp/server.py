@@ -1,15 +1,19 @@
 from __future__ import annotations
 
 import argparse
+import functools
+import html
 import importlib.metadata
 import logging
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from fnmatch import fnmatch
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 LOGGER = logging.getLogger("metacat_mcp")
 
@@ -26,6 +30,9 @@ def _server_version() -> str:
 
 DEFAULT_HOST = "0.0.0.0"
 DEFAULT_PORT = 8002
+
+# Most rows one call returns; a larger limit is reduced, with a warning.
+MAX_LIMIT = 1000
 
 # Mu2e's production MetaCat instance -- stable for years, same endpoints
 # `setupmu2e-art.sh` + `muse setup ops` export as METACAT_SERVER_URL /
@@ -116,16 +123,78 @@ def _matches_name(name: str, pattern: str | None) -> bool:
     return fnmatch(name, pattern)
 
 
-def _to_epoch_from_iso(value: str | None) -> float | None:
-    if not value:
+def _parse_utc(value: str | None) -> datetime | None:
+    """An ISO 8601 date or time as an aware datetime; no offset means UTC."""
+    if not value or not value.strip():
         return None
     text = value.strip()
     if text.endswith("Z"):
         text = text[:-1] + "+00:00"
-    dt = datetime.fromisoformat(text)
+    try:
+        dt = datetime.fromisoformat(text)
+    except ValueError as exc:
+        raise ValueError(
+            f"{value!r} is not an ISO 8601 date or time, such as 2026-12-10 or 2026-12-10T13:49:00Z"
+        ) from exc
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
-    return dt.timestamp()
+    return dt.astimezone(timezone.utc)
+
+
+def _to_epoch_from_iso(value: str | None) -> float | None:
+    dt = _parse_utc(value)
+    return None if dt is None else dt.timestamp()
+
+
+def _mql_time(dt: datetime) -> str:
+    """A time as an MQL literal for comparison with created_timestamp.
+
+    It must be a quoted string: metacat passes the literal through to a
+    Postgres timestamptz comparison, which rejects a bare number. It must
+    carry an offset: without one the database reads it as US Central time.
+    """
+    return f"'{dt.isoformat()}'"
+
+
+def _clamp_limit(limit: int, warnings: list[str]) -> int:
+    if limit > MAX_LIMIT:
+        warnings.append(
+            f"limit {limit} reduced to the maximum of {MAX_LIMIT}; use offset to get further results."
+        )
+    return max(1, min(limit, MAX_LIMIT))
+
+
+def _error_text(exc: Exception) -> str:
+    """The exception's message, without the HTML page and server traceback
+    that metacat sends as the body of an application error."""
+    text = str(exc)
+    if "<html" in text.lower():
+        text = re.split(r"<pre>", text, maxsplit=1, flags=re.IGNORECASE)[0]
+        text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", text)).split())
+    return text[:1000]
+
+
+def _wrap(fn):
+    """Turn an exception into a ToolError carrying a readable message.
+
+    The SDK reports any other exception to the caller as a bare "Error
+    executing tool <name>". ValueError is the bad-argument case; anything
+    else is also logged with a traceback, since the caller gets one line.
+    """
+
+    @functools.wraps(fn)
+    def inner(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except ToolError:
+            raise
+        except ValueError as e:
+            raise ToolError(f"bad_request: {e}") from e
+        except Exception as e:  # noqa: BLE001 -- deliberately broad, see docstring
+            LOGGER.exception("metacat-mcp tool %s failed", fn.__name__)
+            raise ToolError(f"tool_failed: {type(e).__name__}: {_error_text(e)}") from e
+
+    return inner
 
 
 def _as_int(value: Any) -> int | None:
@@ -365,9 +434,11 @@ _state: dict[str, Any] = {
 @mcp.tool(
     description=(
         "Discover datasets with explicit filters. Read-only. "
-        "Use filters instead of raw query syntax."
+        "Use filters instead of raw query syntax. Times are ISO 8601, UTC unless they "
+        "carry an offset. limit is at most 1000."
     )
 )
+@_wrap
 def discover_datasets(
     namespace: str = "mu2e",
     name_pattern: str | None = None,
@@ -383,7 +454,8 @@ def discover_datasets(
 ) -> dict[str, Any]:
     client = _client()
 
-    limit = max(1, min(limit, 1000))
+    warnings: list[str] = []
+    limit = _clamp_limit(limit, warnings)
     offset = max(0, offset)
 
     created_after = _to_epoch_from_iso(created_after_iso_utc)
@@ -391,7 +463,6 @@ def discover_datasets(
 
     scanned = 0
     rows: list[dict[str, Any]] = []
-    warnings: list[str] = []
 
     # Use wildcard pattern for namespace matching
     namespace_pattern = f"{namespace}*" if namespace and not namespace.endswith("*") else namespace
@@ -484,6 +555,7 @@ def discover_datasets(
         "disk-then-tape when omitted). Read-only."
     )
 )
+@_wrap
 def get_dataset_details(
     dataset_did: str,
     include_sample_file: bool = True,
@@ -527,9 +599,11 @@ def get_dataset_details(
         "and sorting. Set include_url=true to also translate each file name into a path or "
         "URL (schema: path/http/root/dcap/sam; location: disk/tape/scratch/nersc). When "
         "location is omitted, one file is probed to see whether the dataset is on disk or "
-        "tape-backed dCache, disk preferred. Read-only."
+        "tape-backed dCache, disk preferred. Times are ISO 8601, UTC unless they carry an "
+        "offset. limit is at most 1000; use offset for more. Read-only."
     )
 )
+@_wrap
 def query_dataset_files(
     dataset_did: str,
     created_after_iso_utc: str | None = None,
@@ -557,19 +631,19 @@ def query_dataset_files(
     if sort_order not in {"asc", "desc"}:
         raise ValueError("sort_order must be 'asc' or 'desc'")
 
-    limit = max(1, min(limit, 1000))
-    offset = max(0, offset)
-
     clauses: list[str] = []
     warnings: list[str] = []
 
-    created_after = _to_epoch_from_iso(created_after_iso_utc)
-    if created_after is not None:
-        clauses.append(f"created_timestamp >= {int(created_after)}")
+    limit = _clamp_limit(limit, warnings)
+    offset = max(0, offset)
 
-    created_before = _to_epoch_from_iso(created_before_iso_utc)
+    created_after = _parse_utc(created_after_iso_utc)
+    if created_after is not None:
+        clauses.append(f"created_timestamp >= {_mql_time(created_after)}")
+
+    created_before = _parse_utc(created_before_iso_utc)
     if created_before is not None:
-        clauses.append(f"created_timestamp <= {int(created_before)}")
+        clauses.append(f"created_timestamp <= {_mql_time(created_before)}")
 
     if size_min is not None:
         clauses.append(f"size >= {size_min}")
@@ -696,6 +770,7 @@ def query_dataset_files(
 
 
 @mcp.tool(description="Return server capabilities and safe-usage guidance.")
+@_wrap
 def get_server_info() -> dict[str, Any]:
     return {
         "name": "metacat",
