@@ -62,6 +62,15 @@ moved head, duplicate hit).
    Ambiguous or missing Decision line → STOP and ask. An explicit
    event argument overrides the mapping; say so in the report.
 
+   **Re-review check.** A `--comment` review never clears an earlier
+   `CHANGES_REQUESTED`; only `--approve` from the same account, or a
+   dismissal, does. List the PR's reviews
+   (`gh api repos/<owner>/<repo>/pulls/<N>/reviews`). If a
+   `CHANGES_REQUESTED` by the posting account still stands and the Decision
+   is 🟡, the PR stays blocked after posting. Continue only if the Decision
+   line says the block should stay (a build is still pending, say).
+   Otherwise STOP and send the draft back to be re-decided as 🟢 or 🔴.
+
 4. **Duplicate check.** Fetch existing PR comments and reviews
    (`gh api .../issues/<N>/comments`, `.../pulls/<N>/reviews`) and
    search them for the review's first finding headline and its
@@ -89,7 +98,10 @@ moved head, duplicate hit).
    file needs changes, edit and re-stage first, then re-invoke.
 
 7. **Report** the posted review URL, the event used, and which gates
-   were overridden (if any).
+   were overridden (if any). On a re-review, also report the PR's
+   `reviewDecision` after posting
+   (`gh pr view <N> --repo <owner>/<repo> --json reviewDecision`), so a
+   request for changes that still stands is seen at once.
 
 ## Why a local draft at all
 
