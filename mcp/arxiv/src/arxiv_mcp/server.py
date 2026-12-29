@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import importlib.metadata
 import logging
 import os
@@ -9,6 +10,7 @@ from typing import Any
 
 import arxiv
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 LOGGER = logging.getLogger("arxiv_mcp")
 
@@ -139,7 +141,31 @@ _state: dict[str, Any] = {
 }
 
 
+def _wrap(fn):
+    """Turn an exception into a ToolError carrying a readable message.
+
+    The SDK reports any other exception to the caller as a bare "Error
+    executing tool <name>". ValueError is the bad-argument case; anything
+    else is also logged with a traceback, since the caller gets one line.
+    """
+
+    @functools.wraps(fn)
+    def inner(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except ToolError:
+            raise
+        except ValueError as e:
+            raise ToolError(f"bad_request: {e}") from e
+        except Exception as e:  # noqa: BLE001 -- deliberately broad, see docstring
+            LOGGER.exception("arxiv-mcp tool %s failed", fn.__name__)
+            raise ToolError(f"tool_failed: {type(e).__name__}: {e}") from e
+
+    return inner
+
+
 @mcp.tool(description="Return server capabilities, version, and rate-limit configuration.")
+@_wrap
 def get_server_info() -> dict[str, Any]:
     client = _state["client"]
     return {
@@ -175,6 +201,7 @@ def get_server_info() -> dict[str, Any]:
         "at once. At least one of query/title/author/abstract/category is required."
     )
 )
+@_wrap
 def search_papers(
     query: str | None = None,
     title: str | None = None,
@@ -234,6 +261,7 @@ def search_papers(
         "with this server's own requests (see server instructions)."
     )
 )
+@_wrap
 def get_paper(arxiv_id: str) -> dict[str, Any]:
     arxiv_id = arxiv_id.strip()
     if not arxiv_id:

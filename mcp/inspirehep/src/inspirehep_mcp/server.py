@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import functools
 import importlib.metadata
 import logging
 import os
@@ -13,6 +14,7 @@ from urllib.parse import urlencode
 
 import requests
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 
 LOGGER = logging.getLogger("inspirehep_mcp")
 
@@ -311,7 +313,33 @@ def _get_literature_by_identifier(client: InspireClient, identifier: str) -> dic
     return None
 
 
+def _wrap(fn):
+    """Turn an exception into a ToolError carrying a readable message.
+
+    The SDK reports any other exception to the caller as a bare "Error
+    executing tool <name>". ValueError is the bad-argument case; anything
+    else is also logged with a traceback, since the caller gets one line.
+    requests' JSONDecodeError is a ValueError too, but means a bad reply
+    from INSPIRE, not a bad argument.
+    """
+
+    @functools.wraps(fn)
+    def inner(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except ToolError:
+            raise
+        except Exception as e:  # noqa: BLE001 -- deliberately broad, see docstring
+            if isinstance(e, ValueError) and not isinstance(e, requests.RequestException):
+                raise ToolError(f"bad_request: {e}") from e
+            LOGGER.exception("inspirehep-mcp tool %s failed", fn.__name__)
+            raise ToolError(f"tool_failed: {type(e).__name__}: {e}") from e
+
+    return inner
+
+
 @mcp.tool(description="Return server capabilities, version, rate-limit, and cache configuration.")
+@_wrap
 def get_server_info() -> dict[str, Any]:
     client = _state["client"]
     return {
@@ -352,6 +380,7 @@ def get_server_info() -> dict[str, Any]:
 
 
 @mcp.tool(description="Return cache hit-rate and request-count counters for this server process (resets on restart).")
+@_wrap
 def server_stats() -> dict[str, Any]:
     client = _state["client"]
     return {
@@ -370,6 +399,7 @@ def server_stats() -> dict[str, Any]:
         "least one of query/title/author/collaboration/category is required."
     )
 )
+@_wrap
 def search_papers(
     query: str | None = None,
     title: str | None = None,
@@ -421,6 +451,7 @@ def search_papers(
         "same read-only/no-download scope as get_bibtex/get_references."
     )
 )
+@_wrap
 def get_paper_details(identifier: str) -> dict[str, Any]:
     client = _state["client"]
     record = _get_literature_by_identifier(client, identifier)
@@ -438,6 +469,7 @@ def get_paper_details(identifier: str) -> dict[str, Any]:
         "are possible for common names."
     )
 )
+@_wrap
 def get_author_papers(
     author_name: str,
     sort: str = "mostrecent",
@@ -470,6 +502,7 @@ def get_author_papers(
         "(what this paper cites), use get_references instead."
     )
 )
+@_wrap
 def get_citations(
     identifier: str,
     sort: str = "mostrecent",
@@ -507,6 +540,7 @@ def get_citations(
         "recent or most cited."
     )
 )
+@_wrap
 def search_by_collaboration(
     collaboration: str,
     query: str | None = None,
@@ -540,6 +574,7 @@ def search_by_collaboration(
         "have only a label."
     )
 )
+@_wrap
 def get_references(identifier: str) -> dict[str, Any]:
     client = _state["client"]
     record = _get_literature_by_identifier(client, identifier)
@@ -564,6 +599,7 @@ def get_references(identifier: str) -> dict[str, Any]:
         "unmodified."
     )
 )
+@_wrap
 def get_bibtex(identifier: str, format: str = "bibtex") -> dict[str, Any]:
     if format not in {"bibtex", "latex-eu", "latex-us"}:
         raise ValueError("format must be one of: bibtex, latex-eu, latex-us")
@@ -594,6 +630,7 @@ def get_bibtex(identifier: str, format: str = "bibtex") -> dict[str, Any]:
         "paper has no figures."
     )
 )
+@_wrap
 def get_paper_figures(identifier: str) -> dict[str, Any]:
     client = _state["client"]
     record = _get_literature_by_identifier(client, identifier)
