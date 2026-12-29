@@ -15,6 +15,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
   "mcp>=2.0.0",
+  "mcplog @ git+https://github.com/Mu2e/aitools#subdirectory=mcp/mcplog",
   # Pinned to a tag, not left to float on ecl-api's default branch. Unpinned,
   # a tagged release of this package was not reproducible -- reinstalling the
   # same ecl-mcp tag could pull a different ecl-api -- and that is how

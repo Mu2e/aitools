@@ -15,6 +15,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
   "mcp>=2.0.0",
+  "mcplog @ git+https://github.com/Mu2e/aitools#subdirectory=mcp/mcplog",
   "requests>=2.31.0"
 ]
 

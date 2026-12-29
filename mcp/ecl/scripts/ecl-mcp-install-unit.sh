@@ -5,13 +5,17 @@ usage() {
   cat >&2 <<'USAGE'
 Usage:
   ecl-mcp-install-unit.sh --env-file <path> | --no-auth
-                           [--port <port>] [--host <host>] [--no-enable]
+                           [--port <port>] [--host <host>] [--mcplog-env-file <path>]
+                           [--no-enable]
 
 Renders a systemd --user unit for ecl-mcp into THIS install's own share/
 directory (share/ecl-mcp/ecl-mcp.service) -- not into ~/.config -- and
 registers it with `systemctl --user link`, which creates a symlink in
 ~/.config/systemd/user pointing back here. So the real unit file content
 stays with the installed code; ~/.config only ever holds a pointer to it.
+
+--mcplog-env-file names the settings for logging each tool call to a database
+(see mcp/mcplog/README.md). Without it the server runs but logs no calls.
 
 --env-file points at a file of KEY=VALUE lines (ECL_URL, ECL_USER_NAME,
 ECL_PASSWORD, MIKEY_KEYS_FILE, and optionally ECL_MCP_READ_ONLY /
@@ -58,6 +62,7 @@ port=8005
 host=0.0.0.0
 env_file=""
 no_auth=0
+mcplog_env_file=""
 do_enable=1
 
 while [[ $# -gt 0 ]]; do
@@ -66,6 +71,7 @@ while [[ $# -gt 0 ]]; do
     --host) host="$2"; shift 2 ;;
     --env-file) env_file="$2"; shift 2 ;;
     --no-auth) no_auth=1; shift ;;
+    --mcplog-env-file) mcplog_env_file="$2"; shift 2 ;;
     --no-enable) do_enable=0; shift ;;
     --help|-h) usage ;;
     *) echo "ERROR: unknown argument: $1" >&2; usage ;;
@@ -132,6 +138,11 @@ if [[ -n "$env_file" ]]; then
   done
 fi
 
+if [[ -n "$mcplog_env_file" && ! -f "$mcplog_env_file" ]]; then
+  echo "ERROR: --mcplog-env-file not found: $mcplog_env_file" >&2
+  exit 2
+fi
+
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 venv_root="$(cd "$script_dir/.." && pwd)"
 share_dir="$venv_root/share/ecl-mcp"
@@ -144,6 +155,9 @@ exec_start="$script_dir/ecl-mcp.sh --host=$host --port=$port"
 environment_line=""
 [[ -n "$env_file" ]] && environment_line="EnvironmentFile=$env_file"
 
+mcplog_line=""
+[[ -n "$mcplog_env_file" ]] && mcplog_line="EnvironmentFile=$mcplog_env_file"$'\n'
+
 cat > "$unit_file" <<EOF
 [Unit]
 Description=ecl-mcp (streamable-HTTP MCP server for the Fermilab ECL logbook, mikey-authenticated)
@@ -154,7 +168,7 @@ Wants=network-online.target
 Type=simple
 $environment_line
 ExecStart=$exec_start
-Restart=on-failure
+${mcplog_line}Restart=on-failure
 RestartSec=5
 
 [Install]
@@ -162,6 +176,7 @@ WantedBy=default.target
 EOF
 
 echo "Wrote unit: $unit_file"
+echo "  mcplog:   ${mcplog_env_file:-off (no --mcplog-env-file)}"
 if [[ -n "$env_file" ]]; then
   echo "  env-file: $env_file"
   echo "  auth:     mikey  (MIKEY_KEYS_FILE -> $keys_path)"

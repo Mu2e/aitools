@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from typing import Any
 from zoneinfo import ZoneInfo
 
+import mcplog
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mikey import build_auth_kwargs
@@ -553,6 +554,7 @@ def main(argv: list[str] | None = None) -> None:
         _reader.base_url,
         auth,
     )
+    mcplog.attach(mcp, "epics")
     mcp.run(transport="streamable-http", host=args.host, port=args.port)
 
 

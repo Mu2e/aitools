@@ -7,6 +7,7 @@ Usage:
   dqm-mcp-install-unit.sh --mikey-keys-file <path> | --no-auth
                            [--port <port>] [--host <host>] [--qe-base-url <url>]
                            [--qe-dbname <name>] [--qe-timeout-seconds <secs>]
+                           [--mcplog-env-file <path>]
                            [--no-enable]
 
 Renders a systemd --user unit for dqm-mcp into THIS install's own share/
@@ -23,6 +24,9 @@ explicitly that you want an unauthenticated server.
 That is deliberate. dqm-mcp starts happily with auth off, so a redeploy
 that forgets this flag would silently reopen the server to anyone who can
 reach the port, with nothing failing to signal it.
+
+--mcplog-env-file names the settings for logging each tool call to a database
+(see mcp/mcplog/README.md). Without it the server runs but logs no calls.
 
 ExecStart is resolved from this script's own location (same trick
 dqm-mcp.sh uses to find its sibling), so no path needs to be hand-edited or
@@ -51,6 +55,7 @@ no_auth=0
 qe_base_url=""
 qe_dbname=""
 qe_timeout_seconds=""
+mcplog_env_file=""
 do_enable=1
 
 while [[ $# -gt 0 ]]; do
@@ -62,6 +67,7 @@ while [[ $# -gt 0 ]]; do
     --qe-base-url) qe_base_url="$2"; shift 2 ;;
     --qe-dbname) qe_dbname="$2"; shift 2 ;;
     --qe-timeout-seconds) qe_timeout_seconds="$2"; shift 2 ;;
+    --mcplog-env-file) mcplog_env_file="$2"; shift 2 ;;
     --no-enable) do_enable=0; shift ;;
     --help|-h) usage ;;
     *) echo "ERROR: unknown argument: $1" >&2; usage ;;
@@ -87,6 +93,11 @@ if [[ -n "$mikey_keys_file" && ! -f "$mikey_keys_file" ]]; then
   exit 2
 fi
 
+if [[ -n "$mcplog_env_file" && ! -f "$mcplog_env_file" ]]; then
+  echo "ERROR: --mcplog-env-file not found: $mcplog_env_file" >&2
+  exit 2
+fi
+
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 venv_root="$(cd "$script_dir/.." && pwd)"
 share_dir="$venv_root/share/dqm-mcp"
@@ -102,6 +113,9 @@ exec_start="$script_dir/dqm-mcp.sh --host=$host --port=$port"
 environment_lines=""
 [[ -n "$mikey_keys_file" ]] && environment_lines="Environment=MIKEY_KEYS_FILE=$mikey_keys_file"$'\n'
 
+mcplog_line=""
+[[ -n "$mcplog_env_file" ]] && mcplog_line="EnvironmentFile=$mcplog_env_file"$'\n'
+
 cat > "$unit_file" <<EOF
 [Unit]
 Description=dqm-mcp (read-only streamable-HTTP MCP server for Mu2e DQM Query Engine access)
@@ -111,7 +125,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 ${environment_lines}ExecStart=$exec_start
-Restart=on-failure
+${mcplog_line}Restart=on-failure
 RestartSec=5
 
 [Install]
@@ -119,6 +133,7 @@ WantedBy=default.target
 EOF
 
 echo "Wrote unit: $unit_file"
+echo "  mcplog:   ${mcplog_env_file:-off (no --mcplog-env-file)}"
 if [[ -n "$mikey_keys_file" ]]; then
   echo "  auth:  mikey  (keys file: $mikey_keys_file)"
 else

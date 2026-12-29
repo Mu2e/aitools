@@ -24,6 +24,7 @@ import os
 import sys
 from typing import Any
 
+import mcplog
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mikey import build_auth_kwargs
@@ -1375,6 +1376,7 @@ def main(argv: list[str] | None = None) -> None:
         args.port,
         auth,
     )
+    mcplog.attach(mcp, "dqm")
     mcp.run(transport="streamable-http", host=args.host, port=args.port)
 
 

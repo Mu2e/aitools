@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlencode
 
+import mcplog
 import requests
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -740,6 +741,7 @@ def main(argv: list[str] | None = None) -> None:
     LOGGER.info(
         "Starting inspirehep MCP server over streamable-http on %s:%s", args.host, args.port
     )
+    mcplog.attach(mcp, "inspirehep")
     mcp.run(transport="streamable-http", host=args.host, port=args.port)
 
 

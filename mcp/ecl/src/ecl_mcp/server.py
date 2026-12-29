@@ -26,6 +26,7 @@ import sys
 import threading
 from typing import Any
 
+import mcplog
 from ecl_api import ECL, ECLEntry
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
@@ -416,6 +417,7 @@ def main(argv: list[str] | None = None) -> None:
         _read_only,
         "mikey" if mcp.settings.auth else "disabled",
     )
+    mcplog.attach(mcp, "ecl")
     mcp.run(transport="streamable-http", host=args.host, port=args.port)
 
 
