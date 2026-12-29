@@ -37,6 +37,7 @@ it comes in as a pinned git dependency — nothing extra to do:
 ```toml
 dependencies = [
   "mcp>=2.0.0",
+  "mikey @ git+https://github.com/Mu2e/aitools#subdirectory=mcp/mikey",
   "mu2e-dqm @ git+https://github.com/Mu2e/DQM@v2.1.6#subdirectory=python"
 ]
 ```
@@ -308,7 +309,7 @@ Startup compatibility check (imports/constructs only, no bind/listen):
 Smoke test against a running server (MCP handshake + tool calls):
 
 ```bash
-.venv/bin/python scripts/smoke_test_http.py http://127.0.0.1:8001
+.venv/bin/python scripts/smoke_test_http.py http://127.0.0.1:8001 [mikey_<token>]
 ```
 
 ## Config (CLI flags / env vars)
@@ -323,6 +324,7 @@ when a flag isn't given:
 | `--qe-base-url` | `DQM_QE_BASE_URL` | `https://dbdata0vm.fnal.gov:9443/QE/mu2e/prod/app/SQ/query?` |
 | `--qe-dbname` | `DQM_QE_DBNAME` | `mu2e_dqm_prd` |
 | `--qe-timeout-seconds` | `DQM_QE_TIMEOUT_SECONDS` | `120` |
+| *(none)* | `MIKEY_KEYS_FILE` | unset (auth off) |
 | *(none — see above)* | `DQM_READER_PATH` | unset (use the installed `mu2e-dqm`) |
 
 `--qe-base-url` must point at the nocache endpoint (`:9443`); a `:8444/`
@@ -355,8 +357,12 @@ This creates `/path/to/deploy/dqm/releases/v0.2.0/.venv` and symlinks
 
 ```bash
 /path/to/deploy/dqm/current/.venv/bin/dqm-mcp.sh --check
-/path/to/deploy/dqm/current/.venv/bin/dqm-mcp-install-unit.sh --port 8001
+/path/to/deploy/dqm/current/.venv/bin/dqm-mcp-install-unit.sh \
+  --port 8001 --mikey-keys-file /path/to/shared/keys
 ```
+
+One of `--mikey-keys-file` or `--no-auth` is required, so that a redeploy cannot
+reopen the server by omission.
 
 `dqm-mcp-install-unit.sh` renders the unit into *this release's own*
 `share/dqm-mcp/dqm-mcp.service` (not `~/.config`) and registers it with
@@ -384,19 +390,24 @@ access before relying on any of this (a general check, not dqm-specific).
 ```json
 {
   "mcpServers": {
-    "dqm": { "url": "http://<host>:8001/mcp" }
+    "dqm": {
+      "url": "http://<host>:8001/mcp",
+      "headers": { "Authorization": "Bearer <mikey-token>" }
+    }
   }
 }
 ```
 
 Once deployed and reachable, register this URL/port in
 `../registry/config/ports.json` on the registry server so it also shows up
-via `list_mcp_servers`/`GET /registry`/`GET /list`.
+via `list_mcp_servers`/`GET /registry`/`GET /list`. Its `token` field must match
+how the server is deployed: the harness sends a key only to servers marked `yes`.
 
 ## Notes
 
 - Binds `0.0.0.0:8001` by default -- reachable across the org network;
-  outside traffic is blocked by firewall. No auth is implemented yet.
+  outside traffic is blocked by firewall. Callers need a mikey key when
+  `MIKEY_KEYS_FILE` is set; every key can read everything here.
 - Port convention for this workspace: `registry` on 8000, other HTTP MCPs on
   8001-8009 as they're migrated from stdio; `dqm` takes 8001.
 - All database reads go through `dqm.reader` over Query Engine HTTP.

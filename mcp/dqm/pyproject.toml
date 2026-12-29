@@ -40,6 +40,7 @@ requires-python = ">=3.10"
 # tested against. Bump it when adopting a release.
 dependencies = [
   "mcp>=2.0.0",
+  "mikey @ git+https://github.com/Mu2e/aitools#subdirectory=mcp/mikey",
   "mu2e-dqm @ git+https://github.com/Mu2e/DQM@v2.1.6#subdirectory=python"
 ]
 

@@ -14,6 +14,10 @@ subdirectory install syntax:
   uv pip install --python <...>/.venv/bin/python \
     "dqm-mcp @ git+<repo-url>@<ref>#subdirectory=mcp/dqm"
 
+This pulls in two more git dependencies (see pyproject.toml): mu2e-dqm (see
+Notes) and mikey (this same aitools repo, mcp/mikey) -- the bearer-token auth
+check.
+
 That's the entire install -- no source tree is copied. `uv pip install`
 already produces everything needed to run it:
 
@@ -132,5 +136,5 @@ echo "Current release: $current_link -> $release_dir"
 echo
 echo "Next steps:"
 echo "  1. $venv_dir/bin/dqm-mcp.sh --check"
-echo "  2. $venv_dir/bin/dqm-mcp-install-unit.sh --port 8001"
+echo "  2. $venv_dir/bin/dqm-mcp-install-unit.sh --port 8001 --mikey-keys-file <path>"
 echo "     (renders + links the systemd unit and enables/starts it -- pass --no-enable to skip that last part)"
