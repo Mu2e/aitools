@@ -7,6 +7,7 @@ import pytest
 from mcp import Client
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcplog.summary import format_table
 
 
 class FakeConn:
@@ -128,3 +129,10 @@ def test_full_queue_drops_rows(db, monkeypatch):
     mcp = server()
     mcplog.attach(mcp, "test")
     assert not any(r.is_error for r in call(mcp, *["good"] * 5))
+
+
+def test_summary_table():
+    text = format_table("server", [("dqm", 1, 2, 30), ("epics", 4, 5, 600)])
+    assert [line.split() for line in text.splitlines()[1:]] == [
+        ["dqm", "1", "2", "30"], ["epics", "4", "5", "600"], ["total", "5", "7", "630"]
+    ]

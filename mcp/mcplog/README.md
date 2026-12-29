@@ -56,6 +56,30 @@ that, and any still waiting when the server stops, are lost.
 
 ## Reading it
 
+`mcplog-summary` prints the number of calls to each server in the last day, the
+last week and since logging began; `--tools` splits that by tool. To install it
+from a checkout, in its own venv:
+
+```bash
+mu2einit
+slc uv                # if uv is not already on your PATH
+cd aitools/mcp/mcplog
+uv venv
+uv pip install .
+```
+
+Then, with a Kerberos ticket and a database account that may read the table:
+
+```bash
+export MCPLOG_DB="host=<db-host> port=<db-port> dbname=<db-name> gssencmode=require"
+.venv/bin/mcplog-summary
+```
+
+If the install or the command fails on an unexpected package, `unset PYTHONPATH`
+first: the Mu2e environment sets it, and it takes precedence over the venv.
+
+For anything else, query the table:
+
 ```sql
 SELECT mcp_name, tool_name, count(*) AS calls,
        count(*) FILTER (WHERE NOT ok) AS errors,
