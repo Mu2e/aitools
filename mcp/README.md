@@ -54,6 +54,10 @@ This directory contains MCP server source projects only.
     history) via Query Engine: search variables, value at a time, and time
     series reduced to a size an agent can read. HTTP (port 8012, mikey).
   - Own install script: `epics/scripts/install.sh`
+- `mcplog/`
+  - Not a server: a package the servers here use to record each tool call (time,
+    server, tool, success, duration) in Postgres. Off unless the server's
+    install-unit script is given `--mcplog-env-file`. See `mcplog/README.md`.
 - `slack/`
   - Read-only MCP server for an allowlisted set of Slack channels
     (`#mu2e-shift`): `slack_list_channels`, `slack_read_channel`,

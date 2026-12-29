@@ -15,6 +15,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
   "mcp>=2.0.0",
+  "mcplog @ git+https://github.com/Mu2e/aitools#subdirectory=mcp/mcplog",
   "metacat-client>=4.1.3",
   # The PLAIN mdh install, deliberately not "mu2e-mdh[full]". The bare
   # package is pure standard library (its own dependencies list is empty),

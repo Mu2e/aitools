@@ -8,7 +8,8 @@ Usage:
                              [--port <port>] [--host <host>]
                              [--db-host <host>] [--db-port <port>] [--db-name <name>]
                              [--db-schema <schema>] [--write-role <role>]
-                             [--env-file <path>] [--no-enable]
+                             [--env-file <path>] [--mcplog-env-file <path>]
+                             [--no-enable]
                              [--no-krb5-check]
 
 Renders a systemd --user unit for memory-mcp into THIS install's own share/
@@ -57,6 +58,9 @@ unit's EnvironmentFile=. Note that systemd parses that file as plain
 KEY=VALUE lines: do NOT write `export KEY=VALUE`, which systemd does not
 understand (it is not a shell) and which silently fails to set the variable.
 
+--mcplog-env-file names the settings for logging each tool call to a database
+(see mcp/mcplog/README.md). Without it the server runs but logs no calls.
+
 ExecStart is resolved from this script's own location (same trick
 memory-mcp.sh uses to find its sibling), so no path needs hand-editing.
 
@@ -83,6 +87,7 @@ db_schema=""
 write_role=""
 env_file=""
 krb5_ccname=""
+mcplog_env_file=""
 do_enable=1
 do_krb5_check=1
 
@@ -98,6 +103,7 @@ while [[ $# -gt 0 ]]; do
     --db-schema) db_schema="$2"; shift 2 ;;
     --write-role) write_role="$2"; shift 2 ;;
     --env-file) env_file="$2"; shift 2 ;;
+    --mcplog-env-file) mcplog_env_file="$2"; shift 2 ;;
     --no-enable) do_enable=0; shift ;;
     --no-krb5-check) do_krb5_check=0; shift ;;
     --help|-h) usage ;;
@@ -176,6 +182,11 @@ else
   fi
 fi
 
+if [[ -n "$mcplog_env_file" && ! -f "$mcplog_env_file" ]]; then
+  echo "ERROR: --mcplog-env-file not found: $mcplog_env_file" >&2
+  exit 2
+fi
+
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 venv_root="$(cd "$script_dir/.." && pwd)"
 share_dir="$venv_root/share/memory-mcp"
@@ -196,6 +207,9 @@ Environment=KRB5CCNAME=$krb5_ccname"
 [[ -n "$env_file" ]] && environment_lines="$environment_lines
 EnvironmentFile=$env_file"
 
+mcplog_line=""
+[[ -n "$mcplog_env_file" ]] && mcplog_line="EnvironmentFile=$mcplog_env_file"$'\n'
+
 cat > "$unit_file" <<EOF
 [Unit]
 Description=memory-mcp (persistent project-memory MCP server, Postgres-backed)
@@ -206,7 +220,7 @@ Wants=network-online.target
 Type=simple
 $environment_lines
 ExecStart=$exec_start
-Restart=on-failure
+${mcplog_line}Restart=on-failure
 RestartSec=5
 
 [Install]
@@ -214,6 +228,7 @@ WantedBy=default.target
 EOF
 
 echo "Wrote unit: $unit_file"
+echo "  mcplog:   ${mcplog_env_file:-off (no --mcplog-env-file)}"
 echo "  auth:     mikey  (keys file: $mikey_keys_file)"
 if [[ -n "$krb5_ccname" ]]; then
   echo "  krb5:     $krb5_ccname"

@@ -51,6 +51,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+import mcplog
 import psycopg
 from mcp.server.auth.middleware.auth_context import get_access_token
 from mcp.server.mcpserver import MCPServer
@@ -1291,6 +1292,7 @@ def main(argv: list[str] | None = None) -> None:
         "Starting agentlog MCP server over streamable-http on %s:%s (db=%s:%s/%s, auth=mikey)",
         args.host, args.port, _config.db_host, _config.db_port, _config.db_name,
     )
+    mcplog.attach(mcp, "agentlog")
     mcp.run(transport="streamable-http", host=args.host, port=args.port)
 
 

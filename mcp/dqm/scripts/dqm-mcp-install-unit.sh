@@ -6,6 +6,7 @@ usage() {
 Usage:
   dqm-mcp-install-unit.sh [--port <port>] [--host <host>] [--qe-base-url <url>]
                            [--qe-dbname <name>] [--qe-timeout-seconds <secs>]
+                           [--mcplog-env-file <path>]
                            [--no-enable]
 
 Renders a systemd --user unit for dqm-mcp into THIS install's own share/
@@ -13,6 +14,9 @@ directory (share/dqm-mcp/dqm-mcp.service) -- not into ~/.config -- and
 registers it with `systemctl --user link`, which creates a symlink in
 ~/.config/systemd/user pointing back here. So the real unit file content
 stays with the installed code; ~/.config only ever holds a pointer to it.
+
+--mcplog-env-file names the settings for logging each tool call to a database
+(see mcp/mcplog/README.md). Without it the server runs but logs no calls.
 
 ExecStart is resolved from this script's own location (same trick
 dqm-mcp.sh uses to find its sibling), so no path needs to be hand-edited or
@@ -37,6 +41,7 @@ host=0.0.0.0
 qe_base_url=""
 qe_dbname=""
 qe_timeout_seconds=""
+mcplog_env_file=""
 do_enable=1
 
 while [[ $# -gt 0 ]]; do
@@ -46,11 +51,17 @@ while [[ $# -gt 0 ]]; do
     --qe-base-url) qe_base_url="$2"; shift 2 ;;
     --qe-dbname) qe_dbname="$2"; shift 2 ;;
     --qe-timeout-seconds) qe_timeout_seconds="$2"; shift 2 ;;
+    --mcplog-env-file) mcplog_env_file="$2"; shift 2 ;;
     --no-enable) do_enable=0; shift ;;
     --help|-h) usage ;;
     *) echo "ERROR: unknown argument: $1" >&2; usage ;;
   esac
 done
+
+if [[ -n "$mcplog_env_file" && ! -f "$mcplog_env_file" ]]; then
+  echo "ERROR: --mcplog-env-file not found: $mcplog_env_file" >&2
+  exit 2
+fi
 
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 venv_root="$(cd "$script_dir/.." && pwd)"
@@ -64,6 +75,9 @@ exec_start="$script_dir/dqm-mcp.sh --host=$host --port=$port"
 [[ -n "$qe_dbname" ]] && exec_start="$exec_start --qe-dbname=$qe_dbname"
 [[ -n "$qe_timeout_seconds" ]] && exec_start="$exec_start --qe-timeout-seconds=$qe_timeout_seconds"
 
+mcplog_line=""
+[[ -n "$mcplog_env_file" ]] && mcplog_line="EnvironmentFile=$mcplog_env_file"$'\n'
+
 cat > "$unit_file" <<EOF
 [Unit]
 Description=dqm-mcp (read-only streamable-HTTP MCP server for Mu2e DQM Query Engine access)
@@ -73,7 +87,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 ExecStart=$exec_start
-Restart=on-failure
+${mcplog_line}Restart=on-failure
 RestartSec=5
 
 [Install]
@@ -81,6 +95,7 @@ WantedBy=default.target
 EOF
 
 echo "Wrote unit: $unit_file"
+echo "  mcplog:   ${mcplog_env_file:-off (no --mcplog-env-file)}"
 
 mkdir -p "$HOME/.config/systemd/user"
 systemctl --user link --force "$unit_file"
