@@ -7,6 +7,7 @@ Usage:
   epics-mcp-install-unit.sh --mikey-keys-file <path> | --no-auth
                             [--port <port>] [--host <host>]
                             [--timeout-seconds <secs>] [--max-scan-rows <n>]
+                            [--mcplog-env-file <path>]
                             [--no-enable]
 
 Renders a systemd --user unit for epics-mcp into THIS install's own share/
@@ -14,6 +15,9 @@ directory (share/epics-mcp/epics-mcp.service) -- not into ~/.config -- and
 registers it with `systemctl --user link`, which creates a symlink in
 ~/.config/systemd/user pointing back here. So the real unit file content
 stays with the installed code; ~/.config only ever holds a pointer to it.
+
+--mcplog-env-file names the settings for logging each tool call to a database
+(see mcp/mcplog/README.md). Without it the server runs but logs no calls.
 
 Nothing here is a credential (Query Engine needs no secrets), so config goes
 straight into the unit as plain Environment=/ExecStart values, not an
@@ -51,6 +55,7 @@ mikey_keys_file=""
 no_auth=0
 timeout_seconds=""
 max_scan_rows=""
+mcplog_env_file=""
 do_enable=1
 
 while [[ $# -gt 0 ]]; do
@@ -61,6 +66,7 @@ while [[ $# -gt 0 ]]; do
     --no-auth) no_auth=1; shift ;;
     --timeout-seconds) timeout_seconds="$2"; shift 2 ;;
     --max-scan-rows) max_scan_rows="$2"; shift 2 ;;
+    --mcplog-env-file) mcplog_env_file="$2"; shift 2 ;;
     --no-enable) do_enable=0; shift ;;
     --help|-h) usage ;;
     *) echo "ERROR: unknown argument: $1" >&2; usage ;;
@@ -86,6 +92,11 @@ if [[ -n "$mikey_keys_file" && ! -f "$mikey_keys_file" ]]; then
   exit 2
 fi
 
+if [[ -n "$mcplog_env_file" && ! -f "$mcplog_env_file" ]]; then
+  echo "ERROR: --mcplog-env-file not found: $mcplog_env_file" >&2
+  exit 2
+fi
+
 script_dir="$(cd "$(dirname "$0")" && pwd)"
 venv_root="$(cd "$script_dir/.." && pwd)"
 share_dir="$venv_root/share/epics-mcp"
@@ -100,6 +111,9 @@ exec_start="$script_dir/epics-mcp.sh --host=$host --port=$port"
 environment_lines=""
 [[ -n "$mikey_keys_file" ]] && environment_lines="Environment=MIKEY_KEYS_FILE=$mikey_keys_file"$'\n'
 
+mcplog_line=""
+[[ -n "$mcplog_env_file" ]] && mcplog_line="EnvironmentFile=$mcplog_env_file"$'\n'
+
 cat > "$unit_file" <<EOF
 [Unit]
 Description=epics-mcp (read-only streamable-HTTP MCP server for the Mu2e EPICS archive database)
@@ -109,7 +123,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 ${environment_lines}ExecStart=$exec_start
-Restart=on-failure
+${mcplog_line}Restart=on-failure
 RestartSec=5
 
 [Install]
@@ -117,6 +131,7 @@ WantedBy=default.target
 EOF
 
 echo "Wrote unit: $unit_file"
+echo "  mcplog:   ${mcplog_env_file:-off (no --mcplog-env-file)}"
 if [[ -n "$mikey_keys_file" ]]; then
   echo "  auth:  mikey  (keys file: $mikey_keys_file)"
 else

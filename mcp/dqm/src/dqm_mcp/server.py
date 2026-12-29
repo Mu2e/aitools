@@ -24,6 +24,7 @@ import os
 import sys
 from typing import Any
 
+import mcplog
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
@@ -1363,6 +1364,7 @@ def main(argv: list[str] | None = None) -> None:
         return
 
     LOGGER.info("Starting dqm MCP server over streamable-http on %s:%s", args.host, args.port)
+    mcplog.attach(mcp, "dqm")
     mcp.run(transport="streamable-http", host=args.host, port=args.port)
 
 

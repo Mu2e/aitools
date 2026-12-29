@@ -30,6 +30,7 @@ import sys
 from dataclasses import dataclass
 from typing import Any
 
+import mcplog
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mikey import build_auth_kwargs
@@ -464,6 +465,7 @@ def main(argv: list[str] | None = None) -> None:
         _config.runtool_path,
         "mikey" if mcp.settings.auth else "disabled",
     )
+    mcplog.attach(mcp, "runs")
     mcp.run(transport="streamable-http", host=args.host, port=args.port)
 
 
