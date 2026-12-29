@@ -52,6 +52,13 @@ async def check_mcp(base_url: str) -> None:
             text = result.content[0].text if result.content else ""
             print(f"OK: search_papers(category=hep-ex, max_results=1) -> {text}")
 
+            result = await session.call_tool("search_papers", {"category": "hep-ex", "sort_by": "bogus"})
+            text = result.content[0].text if result.content else ""
+            assert result.is_error and "sort_by must be one of" in text, (
+                f"bad argument not explained to the caller: {text!r}"
+            )
+            print(f"OK: bad argument -> {text}")
+
 
 def main() -> None:
     base_url = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8003"

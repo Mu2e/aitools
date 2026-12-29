@@ -17,17 +17,22 @@ Proof of principle for the uv-installed / systemd-run HTTP MCP pattern:
 from __future__ import annotations
 
 import argparse
+import functools
 import html
 import importlib.metadata
 import json
+import logging
 import os
 import socket
 import sys
 from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse
+
+LOGGER = logging.getLogger("registry_mcp")
 
 _DEFAULT_REGISTRY_FILE = "config/ports.json"
 
@@ -102,7 +107,30 @@ def _build_registry() -> dict:
     }
 
 
+def _wrap(fn):
+    """Turn an exception into a ToolError carrying a readable message.
+
+    The SDK reports any other exception to the caller as a bare "Error
+    executing tool <name>". No tool here validates its arguments, so every
+    failure (an unreadable ports.json, say) is the server's, and is also
+    logged with a traceback.
+    """
+
+    @functools.wraps(fn)
+    def inner(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except ToolError:
+            raise
+        except Exception as e:  # noqa: BLE001 -- deliberately broad, see docstring
+            LOGGER.exception("registry-mcp tool %s failed", fn.__name__)
+            raise ToolError(f"tool_failed: {type(e).__name__}: {e}") from e
+
+    return inner
+
+
 @mcp.tool()
+@_wrap
 def get_server_info() -> dict:
     """Return server capabilities and version info, matching the shape of
     dqm-mcp's and metacat-mcp's get_server_info() tools."""
@@ -118,6 +146,7 @@ def get_server_info() -> dict:
 
 
 @mcp.tool()
+@_wrap
 def say_hello(name: str = "world") -> str:
     """Return a greeting. Trivial tool proving the install/config/start pattern works end to end."""
     host = _state["public_host"] or socket.getfqdn()
@@ -125,6 +154,7 @@ def say_hello(name: str = "world") -> str:
 
 
 @mcp.tool()
+@_wrap
 def list_mcp_servers() -> str:
     """Return the known MCP server registry (name -> url, description) for this deployment, as JSON text."""
     return json.dumps(_build_registry(), indent=2)
