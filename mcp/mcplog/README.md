@@ -58,21 +58,25 @@ that, and any still waiting when the server stops, are lost.
 
 `mcplog-summary` prints the number of calls to each server in the last day, the
 last week and since logging began; `--tools` splits that by tool. To install it
-from a checkout, in its own venv:
+in a directory of your choice (no checkout is needed):
 
 ```bash
 mu2einit
 slc uv                # if uv is not already on your PATH
-cd aitools/mcp/mcplog
-uv venv
-uv pip install .
+VENV=/path/to/mcplog-venv
+uv venv "$VENV"
+uv pip install --python "$VENV/bin/python" \
+  "mcplog @ git+https://github.com/Mu2e/aitools#subdirectory=mcp/mcplog"
 ```
+
+To install from a checkout instead, give its `mcp/mcplog` directory in place of
+the `mcplog @ git+...` argument.
 
 Then, with a Kerberos ticket and a database account that may read the table:
 
 ```bash
 export MCPLOG_DB="host=<db-host> port=<db-port> dbname=<db-name> gssencmode=require"
-.venv/bin/mcplog-summary
+"$VENV/bin/mcplog-summary"
 ```
 
 If the install or the command fails on an unexpected package, `unset PYTHONPATH`
