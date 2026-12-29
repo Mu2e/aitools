@@ -27,6 +27,7 @@ from typing import Any
 import mcplog
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mikey import build_auth_kwargs
 
 LOGGER = logging.getLogger("dqm_mcp")
 
@@ -195,7 +196,9 @@ READ_ONLY_INSTRUCTIONS = (
     "an artifact of a scan window."
 )
 
-mcp = MCPServer("dqm", instructions=READ_ONLY_INSTRUCTIONS)
+# build_auth_kwargs() returns {} when MIKEY_KEYS_FILE is unset, which leaves
+# auth off.
+mcp = MCPServer("dqm", instructions=READ_ONLY_INSTRUCTIONS, **build_auth_kwargs())
 
 # Set once by main() from CLI args (env vars as fallback defaults) before
 # mcp.run(); read per-call by the tools below. The default here matches the
@@ -279,6 +282,7 @@ def get_server_info() -> dict[str, Any]:
         "version": _server_version(),
         "read_only": True,
         "transport": "streamable-http",
+        "auth": "mikey" if mcp.settings.auth else "disabled",
         "backend": {
             "library": "dqm.reader",
             "version": getattr(dqm, "__version__", "unknown"),
@@ -1355,15 +1359,23 @@ def main(argv: list[str] | None = None) -> None:
         timeout_seconds=args.qe_timeout_seconds,
     )
 
+    auth = "mikey" if mcp.settings.auth else "disabled"
+
     if args.check:
         print(
             f"OK: dqm_mcp constructed "
             f"(host={args.host} port={args.port} qe_base_url={args.qe_base_url} "
-            f"qe_dbname={args.qe_dbname} mu2e-dqm={getattr(dqm, '__version__', '?')})"
+            f"qe_dbname={args.qe_dbname} mu2e-dqm={getattr(dqm, '__version__', '?')} "
+            f"auth={auth})"
         )
         return
 
-    LOGGER.info("Starting dqm MCP server over streamable-http on %s:%s", args.host, args.port)
+    LOGGER.info(
+        "Starting dqm MCP server over streamable-http on %s:%s (auth=%s)",
+        args.host,
+        args.port,
+        auth,
+    )
     mcplog.attach(mcp, "dqm")
     mcp.run(transport="streamable-http", host=args.host, port=args.port)
 

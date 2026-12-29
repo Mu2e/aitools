@@ -7,7 +7,7 @@
   "dqm": {
     "port": 8001,
     "description": "Read-only MCP server for Mu2e DQM metrics via Query Engine over HTTP (dqm.sources/values/intervals/numbers/limits).",
-    "token": "no"
+    "token": "yes"
   },
   "metacat": {
     "port": 8002,

@@ -20,6 +20,9 @@ Wants=network-online.target
 
 [Service]
 Type=simple
+# Leaving MIKEY_KEYS_FILE unset disables auth. The path is not a credential, so
+# a plain Environment= line is fine here.
+Environment=MIKEY_KEYS_FILE=/path/to/shared/mikey/keys
 ExecStart=__DEPLOY_ROOT__/current/.venv/bin/dqm-mcp.sh --host=0.0.0.0 --port=8001
 Restart=on-failure
 RestartSec=5
