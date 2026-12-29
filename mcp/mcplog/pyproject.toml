@@ -20,6 +20,9 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest", "mcp>=2.0.0"]
 
+[project.scripts]
+mcplog-summary = "mcplog.summary:main"
+
 [tool.setuptools]
 package-dir = {"" = "src"}
 
